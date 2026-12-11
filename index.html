@@ -121,6 +121,7 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
 .al.bad{background:var(--badbg);color:var(--bad);font-weight:600}
 .al.warn{background:var(--warnbg);color:var(--warn)}
 .al.info{background:var(--soft)}
+.sug{margin-top:18px}
 .faltam{border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--badbg);color:var(--bad)}
 .faltam b{display:block;font-size:16px;margin-bottom:8px}
 .faltam div{display:flex;flex-wrap:wrap;gap:6px}
@@ -180,6 +181,7 @@ label>input,label>select,.pabox{width:100%}
 <div id="cards" class="cards"></div>
 <div class="pad" id="pad"></div>
 <p class="note">Os dados ficam neste aparelho. Só saem dele quando você usa o envio pro computador, e somem do servidor em poucas horas. Identifique por quarto e leito, nunca pelo nome. Textos do invertexto da obstetrícia HRJL (20/12/2025); confira com a obstetra prescritora.</p>
+<div class="pane sug"><h3>Dicas de melhoria</h3><p class="note" style="margin:0 0 8px">Viu algo pra melhorar ou faltando no app? Escreva aqui, a mensagem vai direto pro Laércio. Não coloque dados de paciente.</p><textarea id="sugtxt" rows="3" placeholder="Ex.: colocar o modelo de evolução de ITU"></textarea><div class="chips" style="margin-top:8px"><button class="cp" id="sugenv">Enviar sugestão</button><b id="sugst" style="align-self:center"></b></div></div>
 </section>
 <section id="pcv" hidden></section>
 <section id="presc" hidden><div class="pgrid"><div id="plist"></div><div id="pdoc" class="side"></div></div></section>
@@ -654,7 +656,7 @@ const PERFIS=['LAÉRCIO'];
 function perfView(){const b=$('#perfbtn'),m=$('#perfmenu');if(!b)return;b.textContent=(S.perfil?'Perfil: '+S.perfil:'Escolher perfil')+' ▾';
  m.innerHTML=PERFIS.map(n=>`<button class="pfsel${n==S.perfil?' on':''}" data-perf="${esc(n)}">${n==S.perfil?'✓ ':''}${esc(n)}</button>`).join('')+`<p class="pfvazio">Toque no seu nome. O computador só recebe as pacientes do perfil escolhido.</p>`}
 function trocaPerfil(n){S.perfil=n;padUlt=null;pcUlt=0;pcDados=null;pcSel='';save();$('#perfmenu').hidden=true;perfView();render()}
-const NTFY='https://ntfy.sh/';
+const NTFY='https://ntfy.sh/',SUG='vgo-sugestoes-8n03ia95il';
 const ordenados=()=>[...S.pts].sort((a,b)=>(a.q+'.'+a.l).localeCompare(b.q+'.'+b.l,'pt',{numeric:true}));
 const pacote=()=>({t:Date.now(),pts:ordenados().map(p=>({n:'QUARTO '+(p.q||'?')+'  ·  '+(temLetra(p.l)?U(p.l):'LEITO '+(p.l||'?'))+'  ·  '+U(TIPOS[p.tipo].nome).replace(' · ',' - '),r:rotulo(p),docs:docsOf(p).concat((()=>{const L=rxItens(p).L;return L.length?[['Prescrição do dia',L.map(x=>'- '+x.t).join('\n')]]:[]})())}))});
 function textoDe(pts){const L='═'.repeat(64);
@@ -751,6 +753,8 @@ document.addEventListener('click',e=>{
  if(t.id=='perfbtn'){const m=$('#perfmenu');perfView();m.hidden=!m.hidden;return}
  if(t.dataset.perf!=null){trocaPerfil(t.dataset.perf);return}
  if(t.dataset.ir){const e=$('#'+t.dataset.ir);if(e){e.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>e.focus(),350)}return}
+ if(t.id=='sugenv'){const ta=$('#sugtxt'),st=$('#sugst'),m=ta.value.trim();if(!m){ta.focus();return}t.disabled=true;st.textContent='Enviando…';
+  fetch(NTFY+SUG,{method:'POST',body:m+'\n\n— '+(S.perfil||'sem perfil'),headers:{Title:'Sugestao - Prescricao GO',Tags:'bulb'}}).then(r=>{if(!r.ok)throw 0;ta.value='';st.textContent='Enviado, obrigado! ✓'}).catch(()=>{st.textContent='Não enviou. Confira a internet e tente de novo.'}).finally(()=>{t.disabled=false});return}
  if(t.id=='relat'){baixarRelatorio(t);return}
  if(t.id=='pcabrir'){S.view='pc';render();return}
  if(t.id=='pcbuscar'){pcUlt=0;pcBuscar();return}
