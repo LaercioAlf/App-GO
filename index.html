@@ -107,7 +107,14 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
 .doc .dh b{font-family:-apple-system,system-ui,sans-serif;font-size:18px}
 .doc textarea{font:13.5px/1.45 ui-monospace,Menlo,monospace;resize:vertical;background:var(--soft);border-color:transparent;overflow:hidden}
 .cp{background:var(--pri);color:var(--on);border-color:var(--pri)}
-.allcp{width:100%;margin-bottom:16px}
+.allcp{width:100%;margin-bottom:8px}
+a.cp{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--pri)}
+a.padbtn{background:transparent;color:var(--pri);margin-bottom:16px}
+.pad{margin-top:20px;border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.pad h3{font-size:19px;grid-column:1/-1}
+.pad code{font:600 17px/1.3 ui-monospace,Menlo,monospace;color:var(--pri);overflow-wrap:anywhere}
+.pad p{grid-column:1/-1;margin:0;color:var(--mut);font-size:14px}
+@media(max-width:600px){.pad{grid-template-columns:minmax(0,1fr)}}
 .pg{margin-bottom:16px}
 .pg h3{font-size:16px;color:var(--mut);margin-bottom:6px}
 .pitem{display:block;width:100%;text-align:left;margin-bottom:6px;font-weight:500}
@@ -123,6 +130,7 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
 <section id="lista">
 <div class="lhead"><h2>Leitos de hoje</h2><span id="cnt"></span></div>
 <div id="cards" class="cards"></div>
+<div class="pad" id="pad"></div>
 <p class="note">Os dados ficam só neste aparelho, nada vai para servidor. Identifique por quarto e leito, nunca pelo nome. Textos do invertexto da obstetrícia HRJL (20/12/2025); confira com a obstetra prescritora.</p>
 </section>
 <section id="presc" hidden><div class="pgrid"><div id="plist"></div><div id="pdoc" class="side"></div></div></section>
@@ -483,6 +491,7 @@ function meta(p){
 function lista(){
  const pts=[...S.pts].sort((a,b)=>(a.q+'.'+a.l).localeCompare(b.q+'.'+b.l,'pt',{numeric:true}));
  $('#cnt').textContent=pts.length?pts.length+(pts.length>1?' pacientes':' paciente'):'';
+ padView();
  $('#cards').innerHTML=pts.map(p=>{
   const it=itens(p),ok=it.filter(x=>cst(p,x.k)).length,alt=it.filter(x=>cst(p,x.k)==2).length,bad=alertas(p).filter(a=>a[0]=='bad').length;
   const tags=[p.ex?'<span class="tag">exemplo</span>':'',alt?`<span class="tag bad">${alt} alterado${alt>1?'s':''}</span>`:'',bad?`<span class="tag warn">${bad} alerta${bad>1?'s':''}</span>`:'',altaHoje(p)?'<span class="tag">alta</span>':''].join('');
@@ -554,11 +563,17 @@ function check(p){
  const row=x=>{const v=p.c[x.k]||{},s=v.s||0;return`<div class="row s${s}"><span class="lb">${x.l}</span><span class="seg"><button data-ck="${x.k}" data-v="1" class="${s==1?'on1':''}">Normal</button><button data-ck="${x.k}" data-v="2" class="${s==2?'on2':''}">Alterado</button></span>${s==2?`<input class="alt" data-ct="${x.k}" id="ct_${x.k}" value="${esc(v.t||x.a)}">`:''}</div>`};
  $('#check').innerHTML=`<h3>Checklist à beira do leito<button id="allok">Restantes normais</button></h3><p class="sub">Perguntar</p>${PERG.filter(x=>inG(x,g)).map(row).join('')}<p class="sub">Examinar</p>${EXAME.filter(x=>inG(x,g)).map(row).join('')}`;
 }
+function docsOf(p){const d=[['Evolução',evolucao(p)]];if(altaHoje(p))d.push(['Receita de alta (2 vias)',receita(p)],['Resumo de alta (2 vias)',resumo(p)]);return d}
+const SEP='\n\n------------------------------\n\n';
+const padCode=()=>{if(!/^vgolaercio\d$/.test(S.pad||''))S.pad='vgolaercio'+(1+Math.floor(Math.random()*9));return S.pad};
+const padUrl=()=>'https://dontpad.com/'+padCode();
+const nomeLeito=p=>'Q'+(p.q||'?')+' L'+(p.l||'?');
+function textoTodos(){return[...S.pts].sort((a,b)=>(a.q+'.'+a.l).localeCompare(b.q+'.'+b.l,'pt',{numeric:true})).map(p=>'===== '+nomeLeito(p)+' =====\n\n'+docsOf(p).map(d=>d[1]).join(SEP)).join('\n\n\n')}
+function padView(){$('#pad').innerHTML=`<h3>Passar pro computador</h3><div><code>dontpad.com/${esc(padCode())}</code></div><a class="cp" data-pad="all" href="${esc(padUrl())}" target="_blank" rel="noopener">Copiar todos e abrir</a><p>Copia as evoluções de todos os leitos e abre o dontpad. Lá, toque no texto, selecione tudo e cole. No computador, abra o mesmo endereço e copie. A página é pública: depois de usar, apague o texto de lá. <button id="padnew" style="min-height:32px;font-size:13px;margin-top:6px">Trocar código</button></p>`}
 function out(p){
- const docs=[['Evolução',evolucao(p)]];
- if(altaHoje(p))docs.push(['Receita de alta (2 vias)',receita(p)],['Resumo de alta (2 vias)',resumo(p)]);
+ const docs=docsOf(p);
  const ev=$('#out');
- ev.innerHTML=alertas(p).map(a=>`<div class="al ${a[0]}">${esc(a[1])}</div>`).join('')+(docs.length>1?'<button class="cp allcp" data-copy="all">Copiar tudo</button>':'')+docs.map((d,i)=>`<div class="doc"><div class="dh"><b>${d[0]}</b><button class="cp" data-copy="${i}">Copiar</button></div><textarea readonly id="doc${i}" rows="6"></textarea></div>`).join('');
+ ev.innerHTML=alertas(p).map(a=>`<div class="al ${a[0]}">${esc(a[1])}</div>`).join('')+(docs.length>1?'<button class="cp allcp" data-copy="all">Copiar tudo</button>':'')+`<a class="cp padbtn" data-pad="one" href="${esc(padUrl())}" target="_blank" rel="noopener">Copiar e abrir no dontpad</a>`+docs.map((d,i)=>`<div class="doc"><div class="dh"><b>${d[0]}</b><button class="cp" data-copy="${i}">Copiar</button></div><textarea readonly id="doc${i}" rows="6"></textarea></div>`).join('');
  docs.forEach((d,i)=>{const t=$('#doc'+i);t.value=d[1];t.style.height='auto';t.style.height=t.scrollHeight+4+'px'});
  ev.insertAdjacentHTML('beforeend',rxHTML(p));
  ev._docs=docs;
@@ -577,7 +592,10 @@ function copiar(t,txt,ta){
 }
 
 document.addEventListener('click',e=>{
- const t=e.target.closest('button');if(!t)return;const p=cur();
+ const a=e.target.closest('a[data-pad]');
+ if(a){const p=cur(),txt=a.dataset.pad=='all'?textoTodos():docsOf(p).map(d=>d[1]).join(SEP);save();try{navigator.clipboard.writeText(txt).catch(()=>{})}catch(err){}return}
+ const t=e.target.closest('button');if(!t)return;
+ if(t.id=='padnew'){arm(t,'Toque de novo para trocar',()=>{const old=S.pad;do{S.pad='';padCode()}while(S.pad==old);save();lista()});return}const p=cur();
  if(t.dataset.view){S.view=t.dataset.view;save();render()}
  else if(t.dataset.pk){S.sel=S.sel||{};S.sel[S.view]=t.dataset.pk;save();prescView();if(innerWidth<900)$('#pdoc').scrollIntoView({behavior:'smooth',block:'start'})}
  else if(t.dataset.pcopy){copiar(t,P.find(x=>x.k==S.sel[S.view]).x,$('#pdocta'))}

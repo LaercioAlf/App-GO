@@ -1,6 +1,6 @@
 // Visita GO: guarda a página no aparelho para abrir sem internet.
 // Ao publicar uma versão nova, troque o número abaixo (v1 -> v2).
-const CACHE = 'visita-go-v1';
+const CACHE = 'visita-go-v3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
