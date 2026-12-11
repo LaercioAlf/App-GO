@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Visita GO</title>
+<title>Prescrição GO</title>
 <meta name="theme-color" content="#8a1846">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Visita GO">
+<meta name="apple-mobile-web-app-title" content="Prescrição GO">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -162,12 +162,17 @@ a.padbtn{background:transparent;color:var(--pri);margin-bottom:16px}
 .pg h3{font-size:16px;color:var(--mut);margin-bottom:6px}
 .pitem{display:block;width:100%;text-align:left;margin-bottom:6px;font-weight:500}
 .pitem.on{border-color:var(--pri);background:var(--soft);color:var(--pri);font-weight:600}
+input,select,textarea{max-width:100%;min-width:0}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-height:46px;overflow:hidden;text-align:left;background:var(--bg)}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
+label>input,label>select,.pabox{width:100%}
+@media(max-width:600px){.g2:has(input[type=date]),.g2:has(input[type=time]),.g3:has(input[type=date]){grid-template-columns:minmax(0,1fr)!important}.g3:has(input[type=date])>*{grid-column:auto!important}.parow{grid-template-columns:minmax(0,1fr) 44px!important}.parow>input[type=date]{grid-column:1;grid-row:1}.parow>input[type=time]{grid-column:1;grid-row:2}.parow .pabox{grid-column:1!important;grid-row:3!important}.parow>button{grid-column:2;grid-row:1/4;height:100%}.g4 label{font-size:13px}.g3.g3fix{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.g3{grid-template-columns:repeat(2,minmax(0,1fr))}.g3 .w2{grid-column:1/-1}.seg button{min-width:70px}.edbar #del{font-size:13px;padding:0 10px}}
 </style>
 </head>
 <body>
 
-<header class="top band"><div class="in"><div><h1>Visita GO</h1><p>Evolução, receita, resumo de alta e prescrições</p></div><div class="topbtns"><div class="perfwrap"><button id="perfbtn" class="ghost">Escolher perfil ▾</button><div id="perfmenu" class="perfmenu" hidden></div></div><button id="wipe" class="ghost">Encerrar plantão</button></div></div></header>
+<header class="top band"><div class="in"><div><h1>Prescrição GO</h1><p>Evolução, receita, resumo de alta e prescrições</p></div><div class="topbtns"><div class="perfwrap"><button id="perfbtn" class="ghost">Escolher perfil ▾</button><div id="perfmenu" class="perfmenu" hidden></div></div><button id="wipe" class="ghost">Encerrar plantão</button></div></div></header>
 <main class="band">
 <nav class="tabs" id="tabs"><button data-view="leitos">Leitos</button><button data-view="presc">Prescrições</button><button data-view="desc">Descrições</button><button data-view="ped">Lembretes</button></nav>
 <section id="lista">
@@ -622,7 +627,7 @@ function form(p){
  const extra=g=='ab'?txa('hda','HDA (da ficha de atendimento)',p,3):g=='pielo'?`<div class="g2">${fld('atb','Antibiótico (ex.: CEFTRIAXONA 2G/D)',p)}${dat('atbIni','Início do antibiótico',p)}</div>${fld('emuso','Outras medicações em uso',p)}`:'';
  $('#form').innerHTML=`<div class="pane"><h3>Leito</h3><div class="g3">${fld('q','Quarto',p).replace('<input','<input autocapitalize="characters"')}${fld('l','Leito',p).replace('<input','<input autocapitalize="characters"')}<label class="w2">Tipo<select data-f="tipo" id="f_tipo">${Object.entries(TIPOS).map(([k,t])=>`<option value="${k}"${k==p.tipo?' selected':''}>${t.nome}</option>`).join('')}</select></label></div>${datas}</div>
  <div class="pane"><h3>Dados do prontuário</h3>${g=='ces'?fld('ind','Indicação da cesárea',p):''}
- <div class="g3"><label>TS<select data-f="ts" id="f_ts"><option value=""></option>${['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(t=>`<option${t==p.ts?' selected':''}>${t}</option>`).join('')}</select></label>${fld('vdrl','VDRL',p)}${fld('hiv','HIV',p)}</div>
+ <div class="g3 g3fix"><label>TS<select data-f="ts" id="f_ts"><option value=""></option>${['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(t=>`<option${t==p.ts?' selected':''}>${t}</option>`).join('')}</select></label>${fld('vdrl','VDRL',p)}${fld('hiv','HIV',p)}</div>
  <div class="g4">${['gG:Gesta','gPC:Cesáreas','gPN:Normais','gA:Abortos'].map(x=>{const[k,l]=x.split(':');return`<label>${l}<input type="number" inputmode="numeric" min="0" max="30" data-f="${k}" id="f_${k}" value="${esc(p[k])}"></label>`}).join('')}</div><p class="hint" id="gpav"></p><div class="g2">${fld('comorb','Comorbidades',p)}${fld('alerg','Alergias',p)}</div>
  ${gest}${extra}
  <div class="chips">${chk('aDip','Alérgica a dipirona',p)}${pu&&(g!='pn'||p.rafia)?chk('aAmox','Alérgica a amoxicilina',p):''}${pu?chk('aCef','Alérgica a cefalosporina',p):''}${g=='pn'?chk('rafia','Rafia de laceração',p):''}${g=='ces'||g=='pn'?chk('natimorto','Natimorto',p):''}</div></div>

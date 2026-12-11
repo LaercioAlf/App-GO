@@ -1,6 +1,6 @@
 {
-  "name": "Visita GO",
-  "short_name": "Visita GO",
+  "name": "Prescrição GO",
+  "short_name": "Prescrição GO",
   "description": "Evolução, receita e prescrição do plantão de GO",
   "lang": "pt-BR",
   "start_url": "./",
