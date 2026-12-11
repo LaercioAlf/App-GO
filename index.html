@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Visita GO</title>
+<meta name="theme-color" content="#8a1846">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Visita GO">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}</style>
+<style>
+/* VOICE work tool, used on a phone during ward rounds
+   IDEA the ward bed board: one card per leito, opened into a bedside sheet; a shelf of ready prescriptions beside it
+   PICTURE the live bed grid; inside, checklist beside the generated texts
+   COLOUR white ground, near-black ink, berry header strip, green normal, rust altered
+   TYPE Archivo 800 + Inter
+   LAYOUT laptop: checklist left, texts sticky right; phone: one column, texts last */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141017);--ink:light-dark(#1b1420,#f3ecf1);--mut:light-dark(#6b5f68,#ab9fa8);--line:light-dark(#e7dce2,#352b3a);--pri:light-dark(#8a1846,#e2709f);--on:light-dark(#ffffff,#1b0d14);--soft:light-dark(#fbeff4,#211821);--card:light-dark(#ffffff,#1b151e);--ok:light-dark(#1d7448,#62d39b);--okbg:light-dark(#e7f4ec,#15271d);--bad:light-dark(#a8370c,#ff9c70);--badbg:light-dark(#fdeee6,#2e1b13);--warn:light-dark(#8a5a00,#f2c062);--warnbg:light-dark(#fdf5e2,#2a2312)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:-apple-system,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.top{background:var(--pri);color:var(--on);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 22px);padding-bottom:20px}
+.in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.top h1{font-size:clamp(32px,6vw,44px);font-weight:800}
+.top p{margin:4px 0 0;opacity:.85;font-size:15px}
+main{max-width:1240px;margin:auto;padding-block:20px 48px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:44px;padding:0 14px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.ghost{background:transparent;border-color:currentColor}
+.top .ghost{color:var(--on)}
+.tabs{display:flex;gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin-bottom:18px;max-width:620px}
+.rx{flex-direction:row;align-items:flex-start;gap:10px;padding:10px;border-radius:10px;margin-bottom:6px;background:var(--soft);color:var(--ink);font-weight:500}
+.rx input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--ok)}
+.rx b{display:block;font:600 14px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.rx small{display:block;color:var(--mut);font-size:13px;font-weight:500}
+.rx.w{background:var(--warnbg)}
+.rx.done{background:var(--okbg)}
+.rx.done b{text-decoration:line-through;opacity:.65}
+.rxh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:20px 0 8px}
+.rxh b{font-family:-apple-system,system-ui,sans-serif;font-size:18px}
+.rxh span{color:var(--mut);font-size:14px}
+.tabs button{flex:1;border:0;background:transparent;min-height:40px;padding:0 6px;font-size:15px}
+.tabs .on{background:var(--card);color:var(--pri);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.lhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.lhead h2{font-size:24px}
+#cnt{color:var(--mut);font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px}
+.card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:16px;min-height:150px;border-radius:14px}
+.card:hover{border-color:var(--pri)}
+.bed{font:800 30px/1 -apple-system,system-ui,sans-serif;letter-spacing:-.02em}
+.tp{font-weight:600}
+.meta{color:var(--mut);font-size:14px;font-weight:500}
+.bar{width:100%;height:6px;background:var(--soft);border-radius:3px;overflow:hidden;margin-top:auto}
+.bar i{display:block;height:100%;background:var(--ok)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--mut)}
+.tag.bad{background:var(--badbg);color:var(--bad)}
+.tag.warn{background:var(--warnbg);color:var(--warn)}
+.add{justify-content:center;align-items:center;border-style:dashed;color:var(--pri);font-size:18px;background:transparent}
+.note{color:var(--mut);font-size:14px;margin-top:18px;max-width:70ch}
+.edbar{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.edbar h2{font-size:clamp(28px,5vw,40px);flex:1}
+.edgrid,.pgrid{display:grid;gap:20px}
+@media(min-width:900px){.edgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}.pgrid{grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr)}.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:4px}}
+.pane{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;background:var(--card)}
+.pane h3{font-size:19px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pane h3 button{font-family:-apple-system,system-ui,sans-serif;font-size:14px;letter-spacing:0;min-height:38px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;color:var(--mut);margin-bottom:10px}
+input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);width:100%;font-weight:400}
+.g2,.g3{display:grid;gap:0 10px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g4{display:grid;gap:0 8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.g4 input{text-align:center;padding-inline:6px}
+.hint{font-size:14px;color:var(--mut);margin:-4px 0 10px}
+.hint b{color:var(--ink);font-family:ui-monospace,Menlo,monospace}
+.dpo{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:15px}
+.dpo b{font-family:-apple-system,system-ui,sans-serif;font-size:20px;color:var(--pri)}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{flex-direction:row;align-items:center;gap:8px;border:1px solid var(--line);border-radius:99px;padding:8px 12px;margin:0;color:var(--ink);font-weight:500}
+.chip input{width:18px;height:18px;margin:0;accent-color:var(--pri)}
+.sub{font-size:14px;font-weight:600;color:var(--mut);margin:14px 0 6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;margin-bottom:4px}
+.row.s1{background:var(--okbg)}
+.row.s2{background:var(--badbg)}
+.row .lb{font-weight:500}
+.row .alt{grid-column:1/-1;font-size:15px;text-transform:uppercase}
+.seg{display:flex;gap:4px}
+.seg button{min-width:84px;padding:0 10px;font-size:14px}
+.seg .on1{background:var(--ok);border-color:var(--ok);color:var(--on)}
+.seg .on2{background:var(--bad);border-color:var(--bad);color:var(--on)}
+.al{padding:10px 12px;border-radius:10px;margin-bottom:8px;font-size:15px}
+.al.bad{background:var(--badbg);color:var(--bad);font-weight:600}
+.al.warn{background:var(--warnbg);color:var(--warn)}
+.al.info{background:var(--soft)}
+.doc{margin-bottom:16px}
+.doc .dh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.doc .dh b{font-family:-apple-system,system-ui,sans-serif;font-size:18px}
+.doc textarea{font:13.5px/1.45 ui-monospace,Menlo,monospace;resize:vertical;background:var(--soft);border-color:transparent;overflow:hidden}
+.cp{background:var(--pri);color:var(--on);border-color:var(--pri)}
+.allcp{width:100%;margin-bottom:16px}
+.pg{margin-bottom:16px}
+.pg h3{font-size:16px;color:var(--mut);margin-bottom:6px}
+.pitem{display:block;width:100%;text-align:left;margin-bottom:6px;font-weight:500}
+.pitem.on{border-color:var(--pri);background:var(--soft);color:var(--pri);font-weight:600}
+@media(max-width:600px){.g3{grid-template-columns:repeat(2,minmax(0,1fr))}.g3 .w2{grid-column:1/-1}.seg button{min-width:70px}.edbar #del{font-size:13px;padding:0 10px}}
+</style>
+</head>
+<body>
+
+<header class="top band"><div class="in"><div><h1>Visita GO</h1><p>Evolução, receita, resumo de alta e prescrições</p></div><button id="wipe" class="ghost">Encerrar plantão</button></div></header>
+<main class="band">
+<nav class="tabs" id="tabs"><button data-view="leitos">Leitos</button><button data-view="presc">Prescrições</button><button data-view="desc">Descrições</button><button data-view="ped">Lembretes</button></nav>
+<section id="lista">
+<div class="lhead"><h2>Leitos de hoje</h2><span id="cnt"></span></div>
+<div id="cards" class="cards"></div>
+<p class="note">Os dados ficam só neste aparelho, nada vai para servidor. Identifique por quarto e leito, nunca pelo nome. Textos do invertexto da obstetrícia HRJL (20/12/2025); confira com a obstetra prescritora.</p>
+</section>
+<section id="presc" hidden><div class="pgrid"><div id="plist"></div><div id="pdoc" class="side"></div></div></section>
+<section id="ed" hidden>
+<div class="edbar"><button id="back">← Leitos</button><h2 id="edt"></h2><button id="del" class="ghost">Apagar leito</button></div>
+<div class="edgrid"><div id="form"></div><aside id="out" class="side"></aside></div>
+</section>
+</main>
+
+<script>
+{
+const KEY='visitaGO.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const U=s=>String(s??'').trim().toUpperCase();
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const br=s=>s?s.split('-').reverse().join('/'):'__/__/____';
+const dm=s=>s?s.split('-').reverse().slice(0,2).join('/'):'__/__';
+const dDiff=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
+const igStr=d=>Math.floor(d/7)+'S'+d%7+'D';
+const PU=g=>g=='ces'||g=='pn'||g=='cur';
+
+const TIPOS={
+ ces1:{nome:'1º DPO cesárea',titulo:'1º DPO DE CESAREA',g:'ces',alta:false,h:48},
+ ces2:{nome:'2º DPO cesárea · alta',titulo:'2º DPO DE CESAREA',g:'ces',alta:true,h:48},
+ pn1:{nome:'1º DPO parto normal · alta',titulo:'1º DIA POS OPERATORIO PARTO NORMAL',g:'pn',alta:true,h:24},
+ cur1:{nome:'1º DPO curetagem · alta',titulo:'1º DPO DE CURETAGEM',g:'cur',alta:true,h:24},
+ ab:{nome:'Aborto retido',g:'ab',alta:false},
+ pielo:{nome:'Pielonefrite na gestação',g:'pielo',alta:false}
+};
+const EXAME=[
+ {k:'febre',l:'Temperatura',n:'AFEBRIL',g:'ces pn cur ab',a:'FEBRIL (TAX: )'},
+ {k:'loq',l:'Lóquios',n:'LOQUIOS FISIOLOGICO',g:'ces pn cur',a:'LOQUIOS AUMENTADOS'},
+ {k:'mama',l:'Mamas / colostro',n:'COLOSTRO BILATERAL',g:'ces pn',a:'MAMAS INGURGITADAS'},
+ {k:'ut',l:'Útero',n:'UTERO CONTRAIDO NA ALTURA DA CICATRIZ UMBILICAL',g:'ces pn',a:'UTERO HIPOCONTRAIDO'},
+ {k:'edema',l:'Edema de membros',n:'SEM EDEMAS EM MEMBROS',g:'ces pn',a:'EDEMA EM MMII'},
+ {k:'fo',l:'Ferida operatória',n:'FERIDA OPERATORIA LIMPA E SECA, SEM SINAIS DE INFECCAO OU DEISCENCIA.',g:'ces',a:'FERIDA OPERATORIA COM HIPEREMIA'},
+ {k:'per',l:'Períneo',n:'REVISAO DO CANAL DE PARTO: PERINEO INTEGRO',g:'pn',a:'REVISAO DO CANAL DE PARTO: '},
+ {k:'tv',l:'Toque vaginal',n:'IMPERVIO, SEM SANGRAMENTO',g:'ab',a:'COLO PERVIO, '},
+ {k:'gio',l:'Giordano',n:'',g:'pielo',a:'GIORDANO POSITIVO A DIREITA'},
+ {k:'du',l:'Dinâmica uterina',n:'',g:'pielo',a:'DINAMICA UTERINA PRESENTE'}
+];
+const PERG=[
+ {k:'dor',l:'Dor',g:'ces pn cur',a:'DOR '},
+ {k:'abdor',l:'Dor',g:'ab',a:'DOR EM BV EM PONTADA EM INTENSIDADE MODERADA'},
+ {k:'lomb',l:'Dor lombar',g:'pielo',a:'DOR EM DORSO'},
+ {k:'sang',l:'Sangramento aumentado',g:'ces pn cur',a:'SANGRAMENTO VAGINAL AUMENTADO'},
+ {k:'absang',l:'Sangramento vaginal',g:'ab',a:'POUCO SANGRAMENTO VAGINAL'},
+ {k:'febq',l:'Febre / calafrios',g:'pielo',a:'FEBRE E CALAFRIOS'},
+ {k:'disu',l:'Disúria / polaciúria',g:'pielo',a:'DISURIA'},
+ {k:'cef',l:'Cefaleia, visão turva, epigastralgia',g:'ces pn cur pielo',a:'CEFALEIA'},
+ {k:'diu',l:'Diurese',g:'ces pn cur',a:'DISURIA'},
+ {k:'flat',l:'Flatos / evacuação',g:'ces pn',a:'AUSENCIA DE FLATOS'},
+ {k:'dieta',l:'Aceita dieta, sem náuseas',g:'ces pn cur',a:'NAUSEAS'},
+ {k:'nau',l:'Náuseas / vômitos',g:'ab pielo',a:'NAUSEAS'},
+ {k:'mf',l:'Movimentos fetais',g:'pielo',a:'DIMINUICAO DOS MOVIMENTOS FETAIS'},
+ {k:'perdas',l:'Perda de líquido / sangramento',g:'pielo',a:'PERDA DE LIQUIDO VIA VAGINAL'},
+ {k:'contr',l:'Contrações',g:'pielo',a:'CONTRACOES UTERINAS'},
+ {k:'deamb',l:'Deambula',g:'ces pn',a:'DIFICULDADE PARA DEAMBULAR'},
+ {k:'amam',l:'Amamentação',g:'ces pn',a:'DIFICULDADE NA AMAMENTACAO'}
+];
+const inG=(x,g)=>x.g.split(' ').includes(g);
+const itens=p=>{const g=TIPOS[p.tipo].g;return[...EXAME.filter(x=>inG(x,g)),...PERG.filter(x=>inG(x,g))]};
+const cst=(p,k)=>(p.c[k]||{}).s||0;
+const ph=(p,k)=>{const x=EXAME.find(e=>e.k==k),v=p.c[k]||{};return v.s==2?U(v.t||x.a):x.n};
+const queixas=p=>{const g=TIPOS[p.tipo].g;return PERG.filter(x=>inG(x,g)&&cst(p,x.k)==2).map(x=>U(p.c[x.k].t||x.a))};
+
+let S={pts:[],cur:null,view:'leitos',sel:{}};
+function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return null}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function novo(o){return Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),q:'',l:'',tipo:'ces1',data:'',hora:'',ind:'',ts:'',vdrl:'NR',hiv:'NR',gpa:'',comorb:'NEGA',alerg:'NEGA',gG:'',gPC:'',gPN:'',gA:'',aDip:false,aAmox:false,aCef:false,rx:{},anemia:false,rafia:false,natimorto:false,semAlta:false,pa:'',hb:'',labs:'',outros:'',conduta:'',dum:'',usgData:'',usgIg:'',hda:'',tax:'',bcf:'',atb:'',atbIni:'',emuso:'',curta:false,c:{}},o||{})}
+function seed(){const y=new Date(Date.now()-864e5);return{cur:null,view:'leitos',sel:{},pts:[novo({ex:true,q:'0',l:'0',tipo:'ces1',data:ymd(y),hora:'22:00',ind:'ITERATIVIDADE',ts:'O+',gG:'2',gPC:'2',gPN:'0',gA:'0',pa:'120x80',c:{febre:{s:1},loq:{s:1},mama:{s:1},ut:{s:1},dor:{s:2,t:'DOR EM FO, CONTROLADA COM ANALGESIA'}}})]}}
+function horas(p){if(!p.data||!p.hora)return null;const t=new Date(p.data+'T'+p.hora);return isNaN(t)?null:Math.floor((Date.now()-t)/36e5)}
+function ig(p){const t=ymd(new Date()),o={};
+ if(p.dum){const d=dDiff(p.dum,t);if(d>=0)o.dum=igStr(d)}
+ const m=U(p.usgIg).match(/(\d+)\s*S(?:\s*(\d+))?/);
+ if(p.usgData&&m){const d=+m[1]*7+(+m[2]||0)+dDiff(p.usgData,t);if(d>=0)o.usg=igStr(d)}
+ return o}
+const atbDia=p=>p.atbIni?dDiff(p.atbIni,ymd(new Date()))+1:0;
+const altaHoje=p=>TIPOS[p.tipo].alta&&!p.semAlta;
+const num=(p,k)=>String(p[k]??'').trim();
+function gpaTxt(p){const G=num(p,'gG'),C=+num(p,'gPC')||0,N=+num(p,'gPN')||0,A=+num(p,'gA')||0;
+ if(!G&&!num(p,'gPC')&&!num(p,'gPN')&&!num(p,'gA'))return U(p.gpa)||'G_P_A_';
+ return'G'+(G||'_')+(C&&N?'PN'+N+'PC'+C:C?'PC'+C:N?'PN'+N:'P0')+'A'+A}
+function dpo(p){if(!p.data)return null;const d=dDiff(p.data,ymd(new Date()));return d}
+function dpoTxt(p){const d=dpo(p),h=horas(p),g=TIPOS[p.tipo].g;if(d===null)return'';
+ const nome=d<0?'Data no futuro?':d==0?'POI':d+'º DPO';
+ return nome+(h!==null&&h>=0?' · '+h+'h '+(g=='cur'?'da curetagem':'do parto'):'')}
+function autoTipo(p){const g=TIPOS[p.tipo].g,d=dpo(p);if(g!='ces'||d===null||d<0)return false;const t=d>=2?'ces2':'ces1';if(t==p.tipo)return false;p.tipo=t;return true}
+const paTxt=p=>U(p.pa).replace(/\s*MMHG$/,'')||'___X___';
+function alergTxt(p){const a=U(p.alerg),l=[];if(p.aDip)l.push('DIPIRONA');if(p.aAmox)l.push('AMOXICILINA');return(!a||a=='NEGA')&&l.length?l.join(', '):a||'NEGA'}
+function condX(p){const x=U(p.conduta);return x?x.split('\n').filter(Boolean).map(l=>l.startsWith('-')?l:'- '+l).join('\n'):''}
+const labsG=p=>[p.hb?'HB '+String(p.hb).trim():'',...U(p.labs).split('\n')].filter(s=>s.trim()).join('\n');
+
+function corpo(p){
+ const g=TIPOS[p.tipo].g,E=k=>ph(p,k),qx=queixas(p);
+ let t;
+ if(g=='ab')t='PACIENTE ESTAVEL, EM BOM ESTADO GERAL, LUCIDA E ORIENTADA NO TEMPO E ESPACO, ACIANOTICA, ANICTERICA, '+E('febre')+', NUTRIDA E HIDRATADA, ATIVA E COLABORATIVA AO EXAME. INTERNADA EM LEITO DE ENFERMARIA DEVIDO RESTOS OVULARES/ABORTO RETIDO, '+(qx.length?'ATUALMENTE REFERE '+qx.join(' E '):'ATUALMENTE SEM QUEIXAS')+'.';
+ else if(g=='pielo'){const ex=EXAME.filter(x=>inG(x,g)&&cst(p,x.k)==2).map(x=>U(p.c[x.k].t||x.a));
+  t='PACIENTE SEGUE EM LEITO DE ENFERMARIA CLINICAMENTE E HEMODINAMICAMENTE ESTAVEL, '+(qx.length?'QUEIXANDO-SE DE '+qx.join(', '):'SEM QUEIXAS')+'.'+(ex.length?' AO EXAME: '+ex.join(', ')+'.':'')}
+ else{
+  const pre={ces1:'PACIENTE SEGUE ESTAVEL EM LEITO DE ENFERMARIA, ',ces2:'PACIENTE ESTAVEL EM LEITO DE ENFERMARIA, ',pn1:'PACIENTE ESTAVEL, ',cur1:'PACIENTE ESTAVEL, '}[p.tipo];
+  const geral=pre+'EM BOM ESTADO GERAL, LUCIDA E ORIENTADA NO TEMPO E ESPACO, ACIANOTICA, ANICTERICA, '+E('febre')+', NUTRIDA E HIDRATADA, ATIVA E COLABORATIVA AO EXAME.';
+  const Q=qx.length?'REFERE '+qx.join(', '):'SEM QUEIXAS';
+  if(g=='cur')t=geral+'\n'+E('loq')+', '+Q+'.';
+  else{const m=[E('loq'),E('mama'),E('ut'),E('edema'),Q].join(', ')+'.';t=g=='ces'?geral+' '+m+' '+E('fo'):geral+'\n'+m+'\n'+E('per')}
+ }
+ if(U(p.outros))t+='\n'+U(p.outros);
+ return t;
+}
+const COND={ces1:'ASSISTENCIA AO POS-OPERATORIO\nVIGILANCIA DE SANGRAMENTO\nSINTOMATICOS\nRETIRADA DE SV',
+ ces2:'- ALTA MÉDICA\n- ENTREGO RECEITUARIO\n- EMITO ATESTADO DA GESTANTE\n- ORIENTO SOBRE CUIDADOS PUERPERAIS\n- SEGUIMENTO NA UBS',
+ cur1:'- SEGUIMENTO EM UBS\n- ALTA HOSPITALAR\n- ATESTADO MEDICO\n- RECEITUARIO MEDICO'};
+COND.pn1=COND.ces2;
+const PLANO={ces:'- ALTA APOS 48H DO PARTO CESARIANO NA AUSENCIA DE INTERCORRENCIAS E ALTERACOES DOS EXAMES LABORATORIAIS POS PARTO.',
+ pn:'- ALTA APOS 24H DO PARTO ESPONTANEO NA AUSENCIA DE INTERCORRENCIAS E ALTERACOES DOS EXAMES LABORATORIAIS POS PARTO.',
+ cur:'- ALTA APOS 24H DA CURETAGEM NA AUSENCIA DE INTERCORRENCIAS E ALTERACOES DOS EXAMES LABORATORIAIS POS CURETAGEM.'};
+function conduta(p){const c=TIPOS[p.tipo].alta&&p.semAlta?'- VIDE PRESCRICAO':COND[p.tipo],x=condX(p);return x?c+'\n'+x:c}
+function cabecalho(p){
+ const T=TIPOS[p.tipo],g=T.g,cur=g=='cur',d=cur?'DA CURETAGEM':'DO PARTO',L=[T.titulo];
+ if(g=='ces')L.push('# INDICACAO: '+U(p.ind));
+ L.push('','# DATA '+d+': '+br(p.data),'# HORA '+d+': '+(p.hora||'__:__'),'');
+ L.push('# '+(cur?'TS':'MAE TS')+': '+(U(p.ts)||'___')+'          # SOROLOGIAS: VDRL: '+(U(p.vdrl)||'NR')+'    |    HIV: '+(U(p.hiv)||'NR'),'');
+ L.push('# '+(gpaTxt(p))+'          # COMORBIDADES: '+(U(p.comorb)||'NEGA')+'         # ALERGIAS: '+alergTxt(p),'');
+ return L.join('\n');
+}
+function evAb(p){
+ const o=ig(p),x=condX(p);
+ if(p.curta){const L=['EVOLUCAO ABORTO RETIDO:','','PACIENTE EM ENFERMARIA, AGUARDANDO DILATACAO PARA CURETAGEM, BEG, COLABORATIVA','EXAME FISICO: TV: '+ph(p,'tv'),'CD: MANTENHO PRESCRICAO'];if(x)L.push(x);return L.join('\n')}
+ const igs=[p.dum?'IG(DUM):'+(o.dum||'___')+';':'',p.usgData||p.usgIg?'IG(1°USG:'+br(p.usgData)+':'+U(p.usgIg)+'):'+(o.usg||'___')+';':''].filter(Boolean).join(' ');
+ const L=['EVOLUCAO MEDICA - ABORTO RETIDO','','#ADMISSAO HRJL: '+br(p.data),'#TS: '+(U(p.ts)||'___'),'#VDRL: '+(U(p.vdrl)||'NR')+'                                             HIV: '+(U(p.hiv)||'NR'),'#COMORBIDADES: '+(U(p.comorb)||'NEGA')+'                    ALERGIAS: '+alergTxt(p),'#'+(gpaTxt(p))+'                                                '+igs,'','#HDA: '+U(p.hda),'','#EVOLUCAO MEDICA DIARIA: '+corpo(p),'PA '+paTxt(p)+'MMHG','','EF:','- AO TOQUE VAGINAL: '+ph(p,'tv')];
+ const lb=labsG(p);if(lb)L.push('','#EXAMES COMPLEMENTARES',lb);
+ L.push('','#CONDUTA:','- VIGILANCIA CLINICA, HEMODINAMICA E INFECCIOSA','- VIDE PRESCRICAO');if(x)L.push(x);
+ return L.join('\n');
+}
+function evPielo(p){
+ const o=ig(p),hv=U(p.hiv)||'NR',vd=U(p.vdrl)||'NR',x=condX(p),n=atbDia(p);
+ const igl=[o.dum?o.dum+' (DUM: '+dm(p.dum)+')':'',o.usg?o.usg+' (1º US EM '+dm(p.usgData)+' COM '+U(p.usgIg)+')':''].filter(Boolean).join(' | ')||'___';
+ const L=[gpaTxt(p),'IG: '+igl+' | '+(U(p.ts)||'___')+' | '+(hv==vd?'HIV E VDRL: '+hv:'HIV: '+hv+' | VDRL: '+vd),'COMORBIDADE: '+(U(p.comorb)||'NEGA')+' | ALERGIAS: '+alergTxt(p)];
+ const uso=[U(p.atb)?U(p.atb)+(n>0?' D'+n:''):'',U(p.emuso)].filter(Boolean).join(' // ');
+ if(uso)L.push('EM USO: '+uso);
+ L.push('#EVOLUCAO DIARIA: '+corpo(p),'PA: '+paTxt(p)+' TAX '+(U(p.tax)||'___')+(U(p.bcf)?' BCF '+U(p.bcf).replace(/\s*BPM$/,'')+'BPM':''));
+ const lb=labsG(p);if(lb)L.push('#EXAMES COMPLEMENTARES',lb);
+ L.push('CONDUTA:','- MONITORAMENTO DE SINAIS VITAIS','- MANTENHO SINTOMATICOS');if(x)L.push(x);
+ return L.join('\n');
+}
+function evolucao(p){
+ const g=TIPOS[p.tipo].g;
+ if(g=='ab')return evAb(p);
+ if(g=='pielo')return evPielo(p);
+ const L=[cabecalho(p),'# EVOLUCAO MEDICA DIARIA: '+corpo(p),'PA: '+paTxt(p)+' MMHG'];
+ if(p.hb||U(p.labs))L.push('','# EXAMES COMPLEMENTARES',[p.hb?'HB '+p.hb:'',U(p.labs)].filter(Boolean).join(' | '));
+ L.push('','# CONDUTA:',conduta(p),'','# PLANO TERAPEUTICO INDIVIDUALIZADO:',PLANO[g]);
+ return L.join('\n');
+}
+const R={
+ cefa:'CEFALEXINA 500MG --------------------- 28 COMPRIMIDOS\nTOMAR 01 COMPRIMIDO VIA ORAL DE 6/6 HORAS (06:00; 12:00, 18:00, 00:00) POR 07 DIAS.',
+ clinda:'CLINDAMICINA 300MG  ------------------------------------- 14 COMPRIMIDOS\nTOMAR 01 COMPRIMIDO, VIA ORAL, DE 12/12 HORAS (08:00; 20:00) POR 7 DIAS.',
+ nime:'NIMESULIDA 100MG --------------------- 01 CAIXA\nTOMAR 01 COMPRIMIDO VIA ORAL DE 12/12 HORAS, POR 05 DIAS.',
+ fe:'SULFATO FERROSO --------------------- 90 COMPRIMIDOS\nTOMAR 01 COMPRIMIDO VIA ORAL 30 MINUTOS ANTES DO ALMOCO, POR 90 DIAS.',
+ dip:'DIPIRONA 500MG --------------------- 20 COMPRIMIDOS\nTOMAR 01 COMPRIMIDO VIA ORAL DE 6/6 HORAS, POR 05 DIAS, SE DOR OU FEBRE.',
+ para:'PARACETAMOL 500MG  ------------------------------------- 01 CAIXA\nTOMAR 01 COMPRIMIDO, VIA ORAL, DE 6/6 HORAS, SE DOR E/OU FEBRE.',
+ luft:'LUFTAL GOTAS --------------------- 01 FRASCO\nTOMAR 40 GOTAS VIA ORAL DE 8/8 HORAS, POR 03 DIAS, SE ABDOME DISTENDIDO POR GASES.',
+ millar:'MILLAR POMADA --------------------- 01 TUBO\nAPLICAR NO MAMILO 04 VEZES POR DIA, SE FISSURAS NO MAMILO.',
+ nori:'NORIPURUM 100MG/5ML ----------------------------- 10 AMPOLAS\nAPLICAR 2 AMPOLAS EM 250ML SF 0,9% A CADA 2 DIAS (INSERIR AS DATAS A SEREM APLICADAS); INFUNDIR EM 30 MINUTOS.',
+ pdip:'DIPIRONA 500MG ------------------------------------------------- 20 CP.\nTOMAR 1CP. V.O. DE 6/6H, POR 05 DIAS, SE DOR OU FEBRE.',
+ pnime:'NIMESULIDA100MG --------------------------------------------- 01CX.\nTOMAR 01 CP. V.O. DE 12/12 HORAS, POR 5 DIAS.',
+ pfe:'SULFATO FERROSO----------------------------------------------- 90 CP.\nTOMAR 01CP. V.O. ANTES DO ALMOCO, POR 90 DIAS.',
+ pluft:'LUFTAL GOTAS---------------------------------------------------- 01 FR.\nTOMAR 40 GOTAS DE 8/8H, POR 3 DIAS, SE GASES.',
+ pmillar:'MILLAR POMADA-------------------------------------------------- 01 TB.\nAPLICAR NO MAMILO 4X/DIA, SE FISSURAS NO MAMILO.'
+};
+function receita(p){
+ const g=TIPOS[p.tipo].g;let oral,top=[];
+ if(g=='pn'&&!p.rafia){oral=[p.aDip?R.para:R.pdip,R.pnime,R.pfe,R.pluft];top=[R.pmillar]}
+ else{oral=[p.aAmox?R.clinda:R.cefa,R.nime,R.fe,p.aDip?R.para:R.dip,R.luft];if(g!='cur')top=[R.millar]}
+ let n=0;const blk=(t,a)=>a.length?t+'\n'+a.map(x=>++n+') '+x).join('\n'):'';
+ return[blk('USO ORAL',oral),blk('USO TOPICO',top),blk('USO ENDOVENOSO',p.anemia?[R.nori]:[])].filter(Boolean).join('\n\n');
+}
+const ORI_PN='ORIENTAÇÕES PARTO NORMAL\n- MANTER BOA HIGIENE INTIMA E CORPORAL.\n- OBSERVAR SINAIS DE ALERTA: FEBRE, DOR INTENSA, SANGRAMENTO VAGINAL EXCESSIVO, SECRECAO COM ODOR FORTE, DOR OU VERMELHIDAO NAS MAMAS.\n- TOMAR CORRETAMENTE OS MEDICAMENTOS PRESCRITOS\n- EVITAR ESFORCO FISICO E LEVANTAR PESO NOS PRIMEIROS DIAS.\n- ALIMENTAR-SE BEM E MANTER-SE HIDRATADA.\n- CONTINUAR AMAMENTANDO EM LIVRE DEMANDA.\n- REALIZAR CONSULTA DE PUERPERIO EM ATE 10 DIAS NA UBS E RETORNAR IMEDIATAMENTE AO SERVICO DE SAUDE EM CASO DE SINAIS DE ALERTA.';
+function resumo(p){return cabecalho(p)+'\n'+resumoCorpo(p)}
+function resumoCorpo(p){
+ const g=TIPOS[p.tipo].g;
+ if(g=='ces')return'PACIENTE FOI INTERNADA NO HOSPITAL MATERNO INFANTIL JUSTINO LUZ, O PARTO CESARIANO OCORREU SEM INTERCORRENCIAS. EVOLUI EM BOM ESTADO GERAL, LUCIDA E ORIENTADA NO TEMPO E ESPACO, EUPNEICA EM AR AMBIENTE; ACIANOTICA, ANICTERICA, AFEBRIL, NUTRIDA E HIDRATADA, ATIVA E COLABORATIVA AO EXAME. LOQUIOS FISIOLOGICOS, COLOSTRO BILATERAL, UTERO CONTRAIDO NA ALTURA DA CICATRIZ UMBILICAL, DIURESE E FLATOS PRESENTES. SEM EDEMA EM MEMBROS, SEM QUEIXAS. FO LIMPA E SECA. EM BOAS CONDICOES DE ALTA. ALTA MEDICA COM ORIENTACOES DE CUIDADOS PUERPERAIS E POS OPERATORIOS, SINAIS DE ALARME E RETORNO, RECEITA MEDICA, ATESTADO DA GESTANTE\n\n#ORIENTACOES:\n- MANTER BOA HIGIENE INTIMA E CORPORAL.\n- LAVAR FERIDA OPERATORIA COM SABAO NEUTRO, MANTER LIMPA, SECA E DESCOBERTA\n- RETIRAR OS PONTOS EM 10-15 DIAS POS-PARTO NA UBS\n- OBSERVAR SINAIS DE ALERTA: FEBRE, DOR INTENSA, SANGRAMENTO EXCESSIVO, SECRECAO COM ODOR FORTE, DOR OU VERMELHIDAO NAS MAMAS.\n- TOMAR OS MEDICAMENTOS PRESCRITOS CORRETAMENTE\n- EVITAR ESFORCO FISICO E LEVANTAR PESO NOS PRIMEIROS DIAS.\n- ALIMENTAR-SE BEM E MANTER-SE HIDRATADA.\n- CONTINUAR AMAMENTANDO EM LIVRE DEMANDA.\n- REALIZAR CONSULTA DE PUERPERIO EM ATE 10 DIAS.\n\n# CONDUTA:\n- ALTA MEDICA\n- ENTREGO RECEITUARIO\n- EMITO ATESTADO DA GESTANTE\n- ORIENTO SOBRE CUIDADOS PUERPERAIS\n- SEGUIMENTO EM UBS\n- RETIRADA DO PONTOS DE 10 – 15 DIAS NA UBS\n\n# PLANO TERAPEUTICO INDIVIDUALIZADO:\n'+PLANO.ces;
+ if(g=='pn')return'PACIENTE FOI INTERNADA NO HOSPITAL MATERNO INFANTIL JUSTINO LUZ, EVOLUINDO PARA PARTO VAGINAL SEM INTERCORRENCIAS. EVOLUI EM BOM ESTADO GERAL, LUCIDA E ORIENTADA NO TEMPO E ESPACO, EUPNEICA EM AR AMBIENTE, ACIANOTICA, ANICTERICA, AFEBRIL, NUTRIDA E HIDRATADA, ATIVA E COLABORATIVA AO EXAME. APRESENTA LOQUIACAO FISIOLOGICA, COLOSTRO BILATERAL, UTERO BEM CONTRAIDO A ALTURA DA CICATRIZ UMBILICAL, DIURESE E ELIMINACAO DE FLATOS PRESENTES. SEM EDEMA EM MEMBROS, SEM QUEIXAS CLINICAS. PERINEO INTEGRO, SEM SINAIS DE SANGRAMENTO ANORMAL OU INFECCAO. ENCONTRA-SE EM BOAS CONDICOES DE ALTA HOSPITALAR.\n\nALTA MEDICA COM ORIENTACOES DE CUIDADOS PUERPERAIS, SINAIS DE ALARME E RETORNO, RECEITA MEDICA E ATESTADO DA GESTANTE.\n\n'+ORI_PN+'\n\n#CONDUTA:\n- ALTA HOSPITALAR\n- ENTREGO RECEITUÁRIO\n- EMITO ATESTADO DA GESTANTE\n- ORIENTO SOBRE CUIDADOS PUERPERAIS\n- SEGUIMENTO NA UBS\n\n# PLANO TERAPEUTICO INDIVIDUALIZADO:\n'+PLANO.pn;
+ return corpo(p)+'\nPA: '+paTxt(p)+' MMHG\n\nCURETAGEM, EM BOAS CONDIÇÕES DE ALTA, ALTA MÉDICA COM ORIENTAÇÕES DE CUIDADOS PÓS OPERATÓRIOS, SINAIS DE ALARME E RETORNO,RECEITA MÉDICA E ATESTADO.\n\nORIENTAÇÕES:\n- MANTER BOA HIGIENE INTIMA E CORPORAL\n- OBSERVAR SINAIS DE ALERTA: FEBRE, DOR INTENSA, SANGRAMENTO EXCESSIVO, SECREÇÃO COM ODOR FORTE, DOR OU VERMELHIDÃO\n- TOMAR OS MEDICAMENTOS PRESCRITOS CORRETAMENTE\n- EVITAR ESFORÇO FÍSICO E LEVANTAR PESO NOS PRIMEIROS DIAS\n- ALIMENTAR-SE BEM E MANTER-SE HIDRATADA\n\n# PLANO TERAPEUTICO INDIVIDUALIZADO:\n'+PLANO.cur;
+}
+const dias=p=>TIPOS[p.tipo].g=='cur'?'15 dias (curetagem)':p.natimorto?'30 dias (natimorto)':'120 dias (parto)';
+
+const P=[
+ {g:'presc',k:'sulf',t:'Sulfatação (sulfato de magnésio)',x:`PRESCRIÇÃO SULFATAÇÃO
+
+1. DIETA ZERO
+2. SULFATO DE MAGNÉSIO 50% (5G/10ML) 8ML + 12ML AD EV, INFUNDIR EM 20 MINUTOS, COMO DOSE DE ATAQUE
+3. SULFATO DE MAGNÉSIO 50% (5G/10ML) 40ML + 460ML SG 5% EV (CONCENTRAÇÃO 40MG/ML). INFUNDIR 25-50ML/HORA E MANTER POR 24H APÓS O PARTO
+4. PASSAR SONDA VESICAL DE DEMORA
+ANOTAL DIURESE A CADA 1 HORA E AVISAR SE < 25 ML/HORA
+5. SINAIS VITAIS 2/2H
+Avisar se FR < 16 IRPM
+8. MATER O GLUCONATO DE CÁLCIO PRONTO E ASPIRADO A BEIRA DO LEITO`},
+ {g:'presc',k:'has',t:'HAS aguda (hidralazina / nifedipino)',x:`PRESCRIÇÃO SE HAS AGUDA:
+
+1. HIDRALAZINA (20MG/ML); DILUIR 1ML EM 19ML SF 0,9% E INFUNDIR EV LENTAMENTE
+Se necessário, repetir 5-10ml, até o máximo de 20mg, a cada 20-30 minutos, com PA alvo < 160x110mmHg
+
+SE REFRATARIEDADE: associar
+
+2. NIFEDIPINO (10MG)
+1 CP VO A CADA 20-30 MINUTOS, ATÉ CHEGAR A 30MG, SEGUIDOS DE 10-20MG A CADA 2-6 HORAS (dose máxima 180mg/dia)`},
+ {g:'presc',k:'hpp',t:'Hemorragia pós-parto (ácido tranexâmico)',x:`8. Ácido tranexâmico 250 mg/5 mL ------------------------------------------------ 4 ampolas
+    8.1 SF 0,9% 100 mL ---------------------------------------------------------- 1 bolsa
+   DILUIR 4 AMP DE ÁCIDO TRANEXÂMICO EM 100ML DE SF 0,9%, INFUNDIR EV EM 10 MINUTOS AGORA.`},
+ {g:'presc',k:'adip',t:'Alergia a dipirona (EV)',x:`4. Paracetamol 1 g -------------------------------------------------------------- 1 bolsa
+   INFUNDIR DE 8/8H EV
+                                             OU
+4. Tramadol 100 mg -------------------------------------------------------------- 1 ampola
+    4.1 SF 0,9% 100 mL ---------------------------------------------------------- 1 bolsa
+   DILUIR 1 AMP DE TRAMADOL EM 100ML DE SF 0,9%, INFUNDIR DE 12/12H EV`},
+ {g:'presc',k:'acef',t:'Alergia a cefalosporina (EV)',x:`2. Clindamicina 600 mg ---------------------------------------------------------- 1 ampola
+    2.1 SF 0,9% 100 mL ---------------------------------------------------------- 1 bolsa
+   DILUIR 1 AMP DE CLINDAMICINA EM 100ML DE SF 0,9%, INFUNDIR DE 6/6H EV
+8. Gentamicina 5 mg/kg/dose (80 mg/2 mL) ---------------------------------------- 1 ampola
+    8.1 SF 0,9% 100 mL ---------------------------------------------------------- 1 bolsa
+   DILUIR 1 AMP DE GENTAMICINA EM 100ML DE SF 0,9%, INFUNDIR DE 24/24H EV`},
+ {g:'presc',k:'pcur',t:'Aborto retido: preparo para curetagem',x:`PRESCRICAO CURETAGEM:
+
+MISOPROSTOL 200MCG, 4CAP VIA VAGINAL DE 6/6H
+
++ SINTOMATICOS:
+
+DIPIRONA EV SE NECESSARIO
+OU ESCOPOLAMINA + DIPIRONA, OU ESCOPOLAMINA
+
+ONDANSENTRONA 8MG - 4ML, 8/8H + 100ML SF0,9% SE NECESSARIO
+
+SF 0,9% 12/12H
+
++ CUIDADOS GERAIS 6/6H
++CONTROLE DE SINAIS VITAIS 6/6H`},
+ {g:'desc',k:'dces',t:'Cesárea',x:`DESCRIÇÃO CIRÚRGICA CESAREA
+1. PACIENTE EM DECÚBITO DORSAL HORIZONTAL SOB RAQUIANESTESIA
+2. ASSEPSIA+ANTISSEPSIA
+3. INCISÃO DE PELE À PFANNENSTIEL
+4. DIÉRESE POR PLANOS
+5. HISTEROTOMIA SEGMENTAR ARCIFORME BAIXA
+6. RETIRADA DE CONCEPTO ÚNICO, CEFÁLICO, VIVO
+7. CLAMPEAMENTO DE CORDÃO + ONFALOTOMIA
+8. EXTRAÇÃO MANUAL DA PLACENTA
+9. LIMPEZA CUIDADOSA DA CAVIDADE UTERINA
+10. HISTERORRAFIA
+11. REVISÃO RIGOROSA DA HEMOSTASIA
+12. REVISÃO DA HEMOSTASIA +LIMPEZA DA CAVIDADE ABDOMINAL
+13. SÍNTESE POR PLANOS
+14. CONTAGEM DE COMPRESSAS OK`},
+ {g:'desc',k:'dcur1',t:'Curetagem (curta)',x:`DESCRIÇÃO CIRÚRGICA: CURETAGEM
+
+1.PACIENTE EM POSIÇÃO GINECOLOGICA SOB SEDAÇÃO
+2. REALIZAÇÃO DE ASSEPSIA E ANTIASSEPSIA
+3.PINÇAMENTO DO COLO ANTERIOR COM POZZI E RETIFICAÇÃO DO COLO
+4. REALIZAÇÃO DE CURETAGEM COM SAIDA DE RESTOS OVULARES EM PEQUENA/MÉDIA/GRANDE QUANTIDADE
+5.RETIRADA DE PINÇA DE COLO ANTERIOR E HEMOSTASIA DO COLO
+
+INTERCORRÊNCIAS: NENHUMA`},
+ {g:'desc',k:'dcur2',t:'Curetagem (completa)',x:`1.PACIENTE EM POSICAO GINECOLOGICA SOB SEDACAO;
+2.ASSEPSIA + ANTISSEPSIA + APOSICAO DE CAMPOS;
+3.SVA;
+4.INTRODUCAO DE ESPECULO VAGINAL; FIXACAO DE COLO UTERINO C/ POZZI;
+5.HISTEROMETRIA INICIAL;
+6.CURETAGEM UTERINA, SAIDA DE MODERADA QUANTIDADE DE RESTOS OVULARES;
+7.HISTEROMETRIA FINAL;
+8.REVISAO CRITERIOSA DE HEMOSTASIA;
+9.LIMPEZA DE CANAL VAGINAL;
+10.REMOCAO DE INSTRUMENTAL CIRURGICO;
+11.HEMOSTASIA OK.
+
+INTERCORRENCIAS: NENHUMA`},
+ {g:'desc',k:'depi',t:'Episiorrafia / rafia de laceração',x:`DESCRIÇAO CIRURGICA DE EPISIORRAFIA
+1. PACIENTE POSICIONADA EM POSICAO GINECOLOGICA, SOB VISUALIZACAO ADEQUADA DA REGIAO PERINEAL.
+2. IDENTIFICADA LACERACAO PERINEAL DE 1º GRAU, ACOMETENDO PELE E MUCOSA VAGINAL, SEM COMPROMETIMENTO MUSCULAR.
+3. REALIZADA ANTISSEPSIA DA REGIAO PERINEAL E VAGINAL, CONFORME PROTOCOLO INSTITUCIONAL.
+4. REALIZADA ANESTESIA LOCAL.
+5. PROCEDIDA REVISAO DO CANAL DE PARTO, SEM IDENTIFICACAO DE OUTRAS LACERACOES.
+6. REALIZADA SUTURA DA LACERACAO COM CATEGUTE CROMADO, PROMOVENDO ADEQUADA APROXIMACAO DAS BORDAS DA LESAO.
+7. REALIZADA REVISAO DA SUTURA, CONSTATANDO BOA COAPTACAO DOS TECIDOS E HEMOSTASIA SATISFATORIA, SEM INTERCORRENCIAS.
+8. REVISAO FINAL DA HEMOSTASIA, LIMPEZA DA REGIAO PERINEAL E RETIRADA DE GAZES/COMPRESSAS (CONTAGEM CONFERIDA). TOQUE VAGINAL E RETAL FINAIS CONFIRMANDO INTEGRIDADE DA LUZ RETAL E AUSENCIA DE PONTOS TRANSFIXANTES.`},
+ {g:'ped',k:'hellp',t:'Rotina HELLP',x:'ROTINA HELLP: HEMOGRAMA, CREATININA, UREIA, ACIDO URICO, TGO, TGP, BILIRRUBINA T e F e LDH'},
+ {g:'ped',k:'cg',t:'Pedido de avaliação da cirurgia geral (modelo)',x:`# PEDIDO DE AVALIAÇÃO DA CIRURGIA GERAL (suspeita de apendicite)
+
+PACIENTE, FEM, 34A 10M, G2PC1A01, 2 DPO DE CESAREA,  ESTAVEL EM LEITO DE ENFERMARIA, EM BOM ESTADO GERAL, LUCIDA E ORIENTADA NO TEMPO E ESPACO, ACIANOTICA, ANICTERICA, AFEBRIL, NUTRIDA E HIDRATADA, ATIVA E COLABORATIVA AO EXAME. LOQUIOS FISIOLOGICO, HIPOCORADA++/++++, SEM EDEMAS EM MEMBROS. FERIDA OPERATORIA LIMPA E SECA, SEM SINAIS DE INFECCAO OU DEISCENCIA. AO EXAME FISICO RELATA DOR DIFUSA EM ABDOMEN, COM IRRADIACAO PARA FOSSA ILIACA DIREITA E BLOOMBERG POSITIVO
+PA: 100X80 MMHG
+
+NO DIA 05/11/2026 FEZ UM PARTO CESAREO CONVEPTO MORTO, 33SEM,  JA SEM BATIMENTOS CARDIACOS FETAIS CONSTATADO EM USG GESTACIONAL ANTERIOR AO PARTO.
+NO EXAME FISICO ABRESENTA BLOOMBERG POSITIVO EM FID.
+
+NA USG ABDOMINAL TOTAL, REALIZADO EM 07/11/2026, VIERAM OS SEGUINTES ACHADOS:
+-CISTO RENAL A ESQUERDA
+-DILATACAO DO SISTEMA COLETOR A DIREITA
+-ACHADOS SUGESTIVOS DE PROCESSO INFLAMATORIO APENDICULAR
+
+PORTANTO, PELOS ACHADOS EM EXAME FISICO E NA USG ABDOMINAL TOTAL, SOLICITO AVALIACAO DE CIRURGIAO GERAL`},
+ {g:'ped',k:'lemb',t:'Protocolo: atestados, alta e transfusão',x:`ATESTADOS:
+PARTO 120 DIAS
+NATIMORTO 30 DIAS
+CURETAGEM 15 DIAS
+ECTOPICA 30 DIAS
+
+TODOS OS DIAS A PACIENTE DEVE TER EVOLUÇÃO E PRESCRIÇÃO.
+NO DIA DA ALTA: EVOLUÇÃO, RESUMO DE ALTA (2 CÓPIAS), RECEITUÁRIO (2 CÓPIAS SE ANTIBIÓTICO) E ATESTADO.
+
+CURETAGEM E PARTO NORMAL: ALTA NO 1° DPO, APÓS CERCA DE 24 HORAS (SE AUSÊNCIA DE INTERCORRÊNCIAS)
+PARTO CESÁREA E GRAVIDEZ ECTÓPICA: ALTA NO 2° DPO, APÓS CERCA DE 48 HORAS (SE AUSÊNCIA DE INTERCORRÊNCIAS)
+
+HB < 7,0: FAZER PEDIDO DE TRANSFUSÃO, IMPRIMIR EM 3 VIAS FRENTE E VERSO`}
+];
+
+function alertas(p){
+ const a=[],T=TIPOS[p.tipo],g=T.g,it=itens(p),h=horas(p);
+ const m=String(p.pa).match(/(\d{2,3})\D+(\d{2,3})/);
+ if(m&&(+m[1]>=160||+m[2]>=110))a.push(['bad','PA ≥ 160x110: avisar a obstetra agora (protocolo HAS aguda).']);
+ if(m&&(+m[1]>=140||+m[2]>=90))a.push(['bad','PA ≥ 140x90. Rotina HELLP: hemograma, creatinina, ureia, ácido úrico, TGO, TGP, bilirrubina T e F, LDH.']);
+ const hb=parseFloat(String(p.hb).replace(',','.'));
+ if(hb<7)a.push(['bad','Hb < 7: fazer pedido de transfusão (imprimir 3 vias, frente e verso).']);
+ const tx=parseFloat(String(p.tax).replace(',','.'));
+ if(g=='pielo'&&tx>=37.8)a.push(['bad','TAX '+p.tax+': febre, avisar a obstetra.']);
+ const alt=it.filter(x=>cst(p,x.k)==2);
+ if(alt.length&&altaHoje(p))a.push(['bad','Alta prevista com achado alterado ('+alt.map(x=>x.l.toLowerCase()).join(', ')+'). Confirme com a obstetra.']);
+ if(altaHoje(p)&&h!==null&&h<T.h)a.push(['warn','Só '+h+'h do procedimento. Protocolo: alta após cerca de '+T.h+'h.']);
+ const d=PU(g)?dpo(p):null;
+ if(d===0)a.push(['warn','Hoje ainda é o POI (dia '+(g=='cur'?'da curetagem':'do parto')+'). O modelo de POI não está cadastrado'+(g=='ces'?'; usando o de 1º DPO.':'.')]);
+ if(g=='ces'&&d!==null&&d>=3)a.push(['info','Já é o '+d+'º DPO: conferir por que ainda não teve alta.']);
+ const gG=+num(p,'gG'),gC=+num(p,'gPC')||0,gN=+num(p,'gPN')||0,gAb=+num(p,'gA')||0,temG=num(p,'gG')!=='';
+ if(temG&&gC+gN+gAb>gG)a.push(['warn','GPA: partos + abortos ('+(gC+gN+gAb)+') maior que gestações ('+gG+').']);
+ if(temG&&g=='ces'&&!gC)a.push(['warn','GPA: é cesárea, mas PC está 0.']);
+ if(temG&&g=='pn'&&!gN)a.push(['warn','GPA: é parto normal, mas PN está 0.']);
+ if(temG&&(g=='cur'||g=='ab')&&!gAb)a.push(['warn','GPA: é curetagem/aborto, mas A está 0.']);
+ const pend=it.filter(x=>!cst(p,x.k));
+ if(pend.length)a.push(['warn','Falta avaliar: '+pend.map(x=>x.l.toLowerCase()).join(', ')+'.']);
+ const f=[['q','quarto'],['l','leito'],['ts','TS'],['pa','PA']];
+ if(PU(g))f.push(['data','data'],['hora','hora']);
+ if(g=='ces')f.push(['ind','indicação']);
+ if(g=='ab')f.push(['data','data da admissão']);
+ if(g=='pielo')f.push(['tax','TAX']);
+ const vaz=f.filter(x=>!String(p[x[0]]).trim()).map(x=>x[1]);if(gpaTxt(p).includes('_'))vaz.push('GPA');
+ if(vaz.length)a.push(['warn','Falta preencher: '+vaz.join(', ')+'.']);
+ if(!PU(g)){const o=ig(p);if(o.dum||o.usg)a.push(['info','IG hoje: '+[o.dum?o.dum+' pela DUM':'',o.usg?o.usg+' pelo 1º USG':''].filter(Boolean).join(' · ')+'.']);
+  if(g=='pielo'&&p.atbIni)a.push(['info','Antibiótico no D'+atbDia(p)+'.'])}
+ if(altaHoje(p))a.push(['info','Dia de alta: evolução, resumo de alta (2 vias), receituário (2 vias se antibiótico) e atestado de '+dias(p)+'.']);
+ return a;
+}
+
+const cur=()=>S.pts.find(x=>x.id==S.cur);
+function meta(p){
+ const g=TIPOS[p.tipo].g;
+ if(PU(g))return dpoTxt(p)||'sem data registrada';
+ const o=ig(p),d=p.data?dDiff(p.data,ymd(new Date()))+1:0;
+ return[o.usg||o.dum?'IG '+(o.usg||o.dum):'',d>0?'D'+d+' de internação':''].filter(Boolean).join(' · ')||'sem datas';
+}
+function lista(){
+ const pts=[...S.pts].sort((a,b)=>(a.q+'.'+a.l).localeCompare(b.q+'.'+b.l,'pt',{numeric:true}));
+ $('#cnt').textContent=pts.length?pts.length+(pts.length>1?' pacientes':' paciente'):'';
+ $('#cards').innerHTML=pts.map(p=>{
+  const it=itens(p),ok=it.filter(x=>cst(p,x.k)).length,alt=it.filter(x=>cst(p,x.k)==2).length,bad=alertas(p).filter(a=>a[0]=='bad').length;
+  const tags=[p.ex?'<span class="tag">exemplo</span>':'',alt?`<span class="tag bad">${alt} alterado${alt>1?'s':''}</span>`:'',bad?`<span class="tag warn">${bad} alerta${bad>1?'s':''}</span>`:'',altaHoje(p)?'<span class="tag">alta</span>':''].join('');
+  return`<button class="card" data-open="${esc(p.id)}"><span class="bed">Q${esc(p.q||'?')} · L${esc(p.l||'?')}</span><span class="tp">${esc(TIPOS[p.tipo].nome)}</span><span class="meta">${esc(meta(p))} · ${ok}/${it.length} avaliados</span><span class="tags">${tags}</span><span class="bar"><i style="width:${ok/it.length*100}%"></i></span></button>`}).join('')+'<button class="card add" id="add">+ Novo leito</button>';
+}
+const CAT={presc:'Prescrições',desc:'Descrições cirúrgicas',ped:'Pedidos e lembretes'};
+function prescView(){
+ const v=S.view,its=P.filter(x=>x.g==v);S.sel=S.sel||{};
+ if(!its.find(x=>x.k==S.sel[v]))S.sel[v]=its[0].k;
+ const it=P.find(x=>x.k==S.sel[v]);
+ $('#plist').innerHTML=`<div class="pg"><h3>${CAT[v]}</h3>${its.map(x=>`<button class="pitem${x.k==it.k?' on':''}" data-pk="${x.k}">${x.t}</button>`).join('')}</div>`;
+ $('#pdoc').innerHTML=`<div class="doc"><div class="dh"><b>${esc(it.t)}</b><button class="cp" data-pcopy="1">Copiar</button></div><textarea readonly id="pdocta" rows="8"></textarea></div><p class="note">Textos do invertexto. Confira doses e ajuste com a obstetra antes de usar.</p>`;
+ const ta=$('#pdocta');ta.value=it.x;ta.style.height='auto';ta.style.height=ta.scrollHeight+4+'px';
+}
+function rxItens(p){
+ const g=TIPOS[p.tipo].g,L=[];let base=false;
+ const analg=p.aDip?{t:'PARACETAMOL 1G EV 8/8H OU TRAMADOL 100MG + SF 0,9% 100ML EV 12/12H',n:'Alérgica a dipirona: substitui a dipirona'}:null;
+ if(g=='ab'){base=true;
+  L.push({t:'MISOPROSTOL 200MCG, 4 CP VIA VAGINAL DE 6/6H'},analg||{t:'DIPIRONA EV SE NECESSARIO',n:'Ou escopolamina + dipirona, ou só escopolamina'},{t:'ONDANSETRONA 8MG (4ML) + SF 0,9% 100ML EV 8/8H SE NECESSARIO'},{t:'SF 0,9% 12/12H'},{t:'CUIDADOS GERAIS 6/6H'},{t:'CONTROLE DE SINAIS VITAIS 6/6H'});
+ }else if(g=='pielo'){
+  if(U(p.atb))L.push({t:U(p.atb)+(atbDia(p)>0?' (D'+atbDia(p)+')':''),n:'Antibiótico'});
+  U(p.emuso).split(/\/\/|\n|;/).map(x=>x.trim()).filter(Boolean).forEach(x=>L.push({t:x,n:'Em uso'}));
+ }else{
+  if(analg)L.push(analg);
+  if(p.aCef)L.push({t:'CLINDAMICINA 600MG + SF 0,9% 100ML EV 6/6H',n:'Alérgica a cefalosporina'},{t:'GENTAMICINA 5MG/KG/DOSE (80MG/2ML) + SF 0,9% 100ML EV 24/24H',n:'Alérgica a cefalosporina'});
+ }
+ const hb=parseFloat(String(p.hb).replace(',','.')),m=String(p.pa).match(/(\d{2,3})\D+(\d{2,3})/);
+ if(hb<7)L.push({t:'PEDIDO DE TRANSFUSÃO (3 VIAS, FRENTE E VERSO)',n:'Hb < 7',w:1});
+ if(m&&(+m[1]>=140||+m[2]>=90))L.push({t:'AVALIAR SULFATAÇÃO / HAS AGUDA COM A OBSTETRA',n:'Modelos na aba Prescrições',w:1});
+ return{L,base};
+}
+function rxHTML(p){
+ const g=TIPOS[p.tipo].g,{L,base}=rxItens(p),hoje=ymd(new Date());
+ if(!p.rx||p.rx.d!=hoje)p.rx={d:hoje,k:{}};
+ const ok=L.filter(x=>p.rx.k[x.t]).length;
+ const falta=base?'':`<p class="note" style="margin:0 0 8px">${g=='pielo'?'Itens vindos do antibiótico e das medicações em uso.':'Prescrição padrão do pós-parto ainda não cadastrada.'}${L.length?' Ajustes para esta paciente:':''}</p>`;
+ return`<div class="rxh"><b>Prescrição do dia</b><span>${L.length?ok+'/'+L.length+' lançados no sistema':''}</span></div>${falta}${L.map((x,i)=>`<label class="rx${p.rx.k[x.t]?' done':x.w?' w':''}"><input type="checkbox" data-rx="${esc(x.t)}" id="rx${i}"${p.rx.k[x.t]?' checked':''}><span><b>${esc(x.t)}</b>${x.n?`<small>${esc(x.n)}</small>`:''}</span></label>`).join('')}`;
+}
+const fld=(f,l,p,x='')=>`<label${x}>${l}<input data-f="${f}" id="f_${f}" value="${esc(p[f])}"></label>`;
+const dat=(f,l,p)=>`<label>${l}<input type="date" data-f="${f}" id="f_${f}" value="${esc(p[f])}"></label>`;
+const txa=(f,l,p,r=2)=>`<label>${l}<textarea data-f="${f}" id="f_${f}" rows="${r}">${esc(p[f])}</textarea></label>`;
+const chk=(f,l,p)=>`<label class="chip"><input type="checkbox" data-f="${f}" id="f_${f}"${p[f]?' checked':''}>${l}</label>`;
+function chipsHTML(p){const T=TIPOS[p.tipo],g=T.g;return[T.alta?chk('semAlta','Sem alta hoje',p):'',PU(g)?chk('anemia','Anemia: Noripurum EV',p):'',g=='ab'?chk('curta','Evolução curta (aguardando dilatação)',p):''].join('')}
+function dpoView(p,auto){const el=$('#dpov');if(!el)return;const t=dpoTxt(p);el.hidden=!t;el.innerHTML=t?`<span>Hoje:</span><b>${esc(t.split(' · ')[0])}</b>${t.includes(' · ')?`<span>${esc(t.split(' · ')[1])}</span>`:''}${auto?'<span>· tipo ajustado para <b style="font-size:15px">'+esc(TIPOS[p.tipo].nome)+'</b></span>':''}`:''}
+function gpaView(p){const el=$('#gpav');if(el)el.innerHTML='Fica: <b>'+esc(gpaTxt(p))+'</b>'}
+function form(p){
+ const T=TIPOS[p.tipo],g=T.g,pu=PU(g);
+ $('#edt').textContent='Q'+(p.q||'?')+' · L'+(p.l||'?');
+ const datas=pu?`<div class="g2">${dat('data','Data '+(g=='cur'?'da curetagem':'do parto'),p)}<label>Hora<input type="time" data-f="hora" id="f_hora" value="${esc(p.hora)}"></label></div><div class="dpo" id="dpov"></div>`:`<div class="g2">${dat('data','Data da admissão',p)}</div>`;
+ const chipsS=chipsHTML(p);const _u=[T.alta?chk('semAlta','Sem alta hoje',p):'',pu?chk('anemia','Anemia: Noripurum EV',p):'',g=='ab'?chk('curta','Evolução curta (aguardando dilatação)',p):''].join('');
+ const gest=pu?'':`<div class="g3">${dat('dum','DUM',p)}${dat('usgData','Data do 1º USG',p)}${fld('usgIg','IG no 1º USG (ex.: 7S6D)',p)}</div>`;
+ const extra=g=='ab'?txa('hda','HDA (da ficha de atendimento)',p,3):g=='pielo'?`<div class="g2">${fld('atb','Antibiótico (ex.: CEFTRIAXONA 2G/D)',p)}${dat('atbIni','Início do antibiótico',p)}</div>${fld('emuso','Outras medicações em uso',p)}`:'';
+ $('#form').innerHTML=`<div class="pane"><h3>Leito</h3><div class="g3">${fld('q','Quarto',p)}${fld('l','Leito',p)}<label class="w2">Tipo<select data-f="tipo" id="f_tipo">${Object.entries(TIPOS).map(([k,t])=>`<option value="${k}"${k==p.tipo?' selected':''}>${t.nome}</option>`).join('')}</select></label></div>${datas}</div>
+ <div class="pane"><h3>Dados do prontuário</h3>${g=='ces'?fld('ind','Indicação da cesárea',p):''}
+ <div class="g3"><label>TS<select data-f="ts" id="f_ts"><option value=""></option>${['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(t=>`<option${t==p.ts?' selected':''}>${t}</option>`).join('')}</select></label>${fld('vdrl','VDRL',p)}${fld('hiv','HIV',p)}</div>
+ <div class="g4">${['gG:Gesta','gPC:Cesáreas','gPN:Normais','gA:Abortos'].map(x=>{const[k,l]=x.split(':');return`<label>${l}<input type="number" inputmode="numeric" min="0" max="30" data-f="${k}" id="f_${k}" value="${esc(p[k])}"></label>`}).join('')}</div><p class="hint" id="gpav"></p><div class="g2">${fld('comorb','Comorbidades',p)}${fld('alerg','Alergias',p)}</div>
+ ${gest}${extra}
+ <div class="chips">${chk('aDip','Alérgica a dipirona',p)}${pu&&(g!='pn'||p.rafia)?chk('aAmox','Alérgica a amoxicilina',p):''}${pu?chk('aCef','Alérgica a cefalosporina',p):''}${g=='pn'?chk('rafia','Rafia de laceração',p):''}${g=='ces'||g=='pn'?chk('natimorto','Natimorto',p):''}</div></div>
+ <div class="pane" id="check"></div>
+ <div class="pane"><h3>Sinais e conduta</h3><div class="g2">${fld('pa','PA (ex.: 120x80)',p)}${fld('hb','Hb (se tiver)',p)}</div>
+ ${g=='pielo'?`<div class="g2">${fld('tax','TAX (ex.: 36,7)',p)}${fld('bcf','BCF (opcional)',p)}</div>`:''}
+ ${txa('outros','Outros achados',p)}
+ ${pu?fld('labs','Exames complementares',p):txa('labs','Exames complementares (um por linha)',p,3)}
+ ${txa('conduta','Conduta extra (uma por linha)',p)}
+ <div class="chips" id="chipsS">${chipsS}</div></div>`;
+}
+function check(p){
+ const g=TIPOS[p.tipo].g;
+ const row=x=>{const v=p.c[x.k]||{},s=v.s||0;return`<div class="row s${s}"><span class="lb">${x.l}</span><span class="seg"><button data-ck="${x.k}" data-v="1" class="${s==1?'on1':''}">Normal</button><button data-ck="${x.k}" data-v="2" class="${s==2?'on2':''}">Alterado</button></span>${s==2?`<input class="alt" data-ct="${x.k}" id="ct_${x.k}" value="${esc(v.t||x.a)}">`:''}</div>`};
+ $('#check').innerHTML=`<h3>Checklist à beira do leito<button id="allok">Restantes normais</button></h3><p class="sub">Perguntar</p>${PERG.filter(x=>inG(x,g)).map(row).join('')}<p class="sub">Examinar</p>${EXAME.filter(x=>inG(x,g)).map(row).join('')}`;
+}
+function out(p){
+ const docs=[['Evolução',evolucao(p)]];
+ if(altaHoje(p))docs.push(['Receita de alta (2 vias)',receita(p)],['Resumo de alta (2 vias)',resumo(p)]);
+ const ev=$('#out');
+ ev.innerHTML=alertas(p).map(a=>`<div class="al ${a[0]}">${esc(a[1])}</div>`).join('')+(docs.length>1?'<button class="cp allcp" data-copy="all">Copiar tudo</button>':'')+docs.map((d,i)=>`<div class="doc"><div class="dh"><b>${d[0]}</b><button class="cp" data-copy="${i}">Copiar</button></div><textarea readonly id="doc${i}" rows="6"></textarea></div>`).join('');
+ docs.forEach((d,i)=>{const t=$('#doc'+i);t.value=d[1];t.style.height='auto';t.style.height=t.scrollHeight+4+'px'});
+ ev.insertAdjacentHTML('beforeend',rxHTML(p));
+ ev._docs=docs;
+}
+function render(){
+ const p=cur(),v=['presc','desc','ped'].includes(S.view)?S.view:'leitos';
+ $('#ed').hidden=!p;$('#tabs').hidden=!!p;$('#lista').hidden=!!p||v!='leitos';$('#presc').hidden=!!p||v=='leitos';
+ document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.view==v));
+ if(p){form(p);dpoView(p);gpaView(p);check(p);out(p)}else if(v!='leitos')prescView();else lista();
+ window.scrollTo(0,0);
+}
+function arm(b,msg,fn){if(b.dataset.arm){fn();return}const o=b.textContent;b.dataset.arm=1;b.textContent=msg;setTimeout(()=>{delete b.dataset.arm;b.textContent=o},4000)}
+function copiar(t,txt,ta){
+ const o=t.textContent,done=m=>{t.textContent=m;setTimeout(()=>t.textContent=o,1600)},sel=()=>{ta.focus();ta.select();done('Selecionado, copie')};
+ try{navigator.clipboard.writeText(txt).then(()=>done('Copiado'),sel)}catch(err){sel()}
+}
+
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button');if(!t)return;const p=cur();
+ if(t.dataset.view){S.view=t.dataset.view;save();render()}
+ else if(t.dataset.pk){S.sel=S.sel||{};S.sel[S.view]=t.dataset.pk;save();prescView();if(innerWidth<900)$('#pdoc').scrollIntoView({behavior:'smooth',block:'start'})}
+ else if(t.dataset.pcopy){copiar(t,P.find(x=>x.k==S.sel[S.view]).x,$('#pdocta'))}
+ else if(t.dataset.open){S.cur=t.dataset.open;save();render()}
+ else if(t.id=='add'){const n=novo();S.pts.push(n);S.cur=n.id;save();render()}
+ else if(t.id=='back'){S.cur=null;save();render()}
+ else if(t.id=='del')arm(t,'Toque de novo',()=>{S.pts=S.pts.filter(x=>x.id!=S.cur);S.cur=null;save();render()});
+ else if(t.id=='wipe')arm(t,'Toque de novo para apagar tudo',()=>{S={pts:[],cur:null,view:'leitos',sel:S.sel};save();render()});
+ else if(t.dataset.ck&&p){const k=t.dataset.ck,v=+t.dataset.v,o=p.c[k]||{};p.c[k]=o.s==v?{}:{s:v,t:o.t};save();check(p);out(p);if(v==2&&p.c[k].s==2){const i=$('#ct_'+k);if(i)i.focus()}}
+ else if(t.id=='allok'&&p){itens(p).forEach(x=>{if(!cst(p,x.k))p.c[x.k]={s:1}});save();check(p);out(p)}
+ else if(t.dataset.copy!=null){const d=$('#out')._docs||[],i=t.dataset.copy,txt=i=='all'?d.map(x=>x[1]).join('\n\n------------------------------\n\n'):d[+i][1];copiar(t,txt,$('#doc'+(i=='all'?0:i)))}
+});
+function onIn(e){
+ const el=e.target,p=cur();if(!p)return;
+ if(el.dataset.f){const f=el.dataset.f;p[f]=el.type=='checkbox'?el.checked:el.value;delete p.ex;
+  if(f=='tipo'||f=='rafia'){save();form(p);dpoView(p);gpaView(p);check(p);out(p);return}
+  if(f=='data'||f=='hora'){const mud=autoTipo(p);if(mud){$('#f_tipo').value=p.tipo;$('#chipsS').innerHTML=chipsHTML(p)}dpoView(p,mud)}
+  if(f[0]=='g'&&f.length<=3)gpaView(p);
+  if(f=='q'||f=='l')$('#edt').textContent='Q'+(p.q||'?')+' · L'+(p.l||'?');}
+ else if(el.dataset.rx!=null){p.rx.k[el.dataset.rx]=el.checked}
+ else if(el.dataset.ct){const k=el.dataset.ct;p.c[k]=Object.assign(p.c[k]||{s:2},{t:el.value})}
+ else return;
+ save();out(p);
+}
+document.addEventListener('input',onIn);
+document.addEventListener('change',e=>{if(e.target.tagName=='SELECT'||e.target.type=='checkbox')onIn(e)});
+setInterval(()=>{if(!cur()&&S.view=='leitos')lista()},60000);
+function start(d){S=d&&d.pts?d:load()||seed();if(!S.pts)S={pts:[],cur:null};S.pts=S.pts.map(x=>novo(x));render()}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body>
+</html>
