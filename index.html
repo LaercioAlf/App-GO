@@ -201,7 +201,7 @@ const queixas=p=>{const g=TIPOS[p.tipo].g;return PERG.filter(x=>inG(x,g)&&cst(p,
 
 let S={pts:[],cur:null,view:'leitos',sel:{}};
 function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return null}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof padAgendar=='function')padAgendar()}
 function novo(o){return Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),q:'',l:'',tipo:'ces1',data:'',hora:'',ind:'',ts:'',vdrl:'NR',hiv:'NR',gpa:'',comorb:'NEGA',alerg:'NEGA',gG:'',gPC:'',gPN:'',gA:'',aDip:false,aAmox:false,aCef:false,rx:{},anemia:false,rafia:false,natimorto:false,semAlta:false,pa:'',hb:'',labs:'',outros:'',conduta:'',dum:'',usgData:'',usgIg:'',hda:'',tax:'',bcf:'',atb:'',atbIni:'',emuso:'',curta:false,c:{}},o||{})}
 function seed(){const y=new Date(Date.now()-864e5);return{cur:null,view:'leitos',sel:{},pts:[novo({ex:true,q:'0',l:'0',tipo:'ces1',data:ymd(y),hora:'22:00',ind:'ITERATIVIDADE',ts:'O+',gG:'2',gPC:'2',gPN:'0',gA:'0',pa:'120x80',c:{febre:{s:1},loq:{s:1},mama:{s:1},ut:{s:1},dor:{s:2,t:'DOR EM FO, CONTROLADA COM ANALGESIA'}}})]}}
 function horas(p){if(!p.data||!p.hora)return null;const t=new Date(p.data+'T'+p.hora);return isNaN(t)?null:Math.floor((Date.now()-t)/36e5)}
@@ -568,12 +568,29 @@ const SEP='\n\n------------------------------\n\n';
 const padCode=()=>{if(!/^vgolaercio\d$/.test(S.pad||''))S.pad='vgolaercio'+(1+Math.floor(Math.random()*9));return S.pad};
 const padUrl=()=>'https://dontpad.com/'+padCode();
 const nomeLeito=p=>'Q'+(p.q||'?')+' L'+(p.l||'?');
-function textoTodos(){return[...S.pts].sort((a,b)=>(a.q+'.'+a.l).localeCompare(b.q+'.'+b.l,'pt',{numeric:true})).map(p=>'===== '+nomeLeito(p)+' =====\n\n'+docsOf(p).map(d=>d[1]).join(SEP)).join('\n\n\n')}
-function padView(){$('#pad').innerHTML=`<h3>Passar pro computador</h3><div><code>dontpad.com/${esc(padCode())}</code></div><a class="cp" data-pad="all" href="${esc(padUrl())}" target="_blank" rel="noopener">Copiar todos e abrir</a><p>Copia as evoluções de todos os leitos e abre o dontpad. Lá, toque no texto, selecione tudo e cole. No computador, abra o mesmo endereço e copie. A página é pública: depois de usar, apague o texto de lá. <button id="padnew" style="min-height:32px;font-size:13px;margin-top:6px">Trocar código</button></p>`}
+function textoTodos(){const L='═'.repeat(64),pts=[...S.pts].sort((a,b)=>(a.q+'.'+a.l).localeCompare(b.q+'.'+b.l,'pt',{numeric:true}));
+ return pts.map((p,i)=>L+'\n'+L+'\n   PACIENTE '+(i+1)+' DE '+pts.length+'  ▶  QUARTO '+(p.q||'?')+'  ·  LEITO '+(p.l||'?')+'  ·  '+U(TIPOS[p.tipo].nome).replace(' · ',' - ')+'\n'+L+'\n'+L+'\n\n'+docsOf(p).map(d=>'────────── '+U(d[0])+' ──────────\n\n'+d[1]).join('\n\n\n')).join('\n\n\n\n')+(pts.length?'\n\n\n'+L+'\n   FIM ('+pts.length+(pts.length>1?' PACIENTES':' PACIENTE')+')\n'+L:'')}
+let padTimer=null,padUlt=null,padMsg='';
+function padSt(m){padMsg=m;document.querySelectorAll('.padst').forEach(el=>el.textContent=m)}
+const hhmm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+async function padEnviar(txt,forcar){
+ if(!forcar&&txt===padUlt)return;
+ const url='https://api.dontpad.com/'+encodeURIComponent(padCode());
+ padSt('Enviando pro dontpad…');
+ try{await fetch(url,{method:'POST',mode:'no-cors',body:new URLSearchParams({text:txt,lastModified:'0',force:'true'})})}
+ catch(e){padSt('Sem internet: envia sozinho quando a conexão voltar.');return}
+ padUlt=txt;
+ try{const r=await fetch(url+'.body.json?lastModified=0',{cache:'no-store'});const j=await r.json();
+  padSt(j.body===txt?(txt?'Salvo no dontpad às '+hhmm()+' ✓':'Dontpad apagado às '+hhmm()+' ✓'):'O dontpad não aceitou. Use "Abrir dontpad" e cole.')}
+ catch(e){padSt((txt?'Enviado às ':'Apagado às ')+hhmm()+'. Confira no computador.')}
+}
+function padAgendar(){if(S.padAuto===false||!S.pts||!S.pts.length)return;clearTimeout(padTimer);padTimer=setTimeout(()=>padEnviar(textoTodos()),3000)}
+addEventListener('online',()=>{if(S.padAuto!==false&&S.pts.length)padEnviar(textoTodos(),true)});
+function padView(){$('#pad').innerHTML=`<h3>Passar pro computador</h3><div><code>dontpad.com/${esc(padCode())}</code></div><div class="chips"><button class="cp" data-padnow="1">Mandar agora</button><a class="cp padbtn" style="margin:0" href="${esc(padUrl())}" target="_blank" rel="noopener" data-pad="all">Abrir dontpad</a></div><p><label class="chip" style="display:inline-flex;margin:0 0 6px"><input type="checkbox" id="padauto"${S.padAuto!==false?' checked':''}>Mandar automático</label><br><span class="padst">${esc(padMsg)}</span><br>Com o automático ligado, as evoluções de todos os leitos vão sozinhas pro dontpad poucos segundos depois de cada mudança. No computador, é só abrir o endereço e copiar. "Encerrar plantão" apaga o texto de lá. <button id="padnew" style="min-height:32px;font-size:13px;margin-top:6px">Trocar código</button></p>`}
 function out(p){
  const docs=docsOf(p);
  const ev=$('#out');
- ev.innerHTML=alertas(p).map(a=>`<div class="al ${a[0]}">${esc(a[1])}</div>`).join('')+(docs.length>1?'<button class="cp allcp" data-copy="all">Copiar tudo</button>':'')+`<a class="cp padbtn" data-pad="one" href="${esc(padUrl())}" target="_blank" rel="noopener">Copiar e abrir no dontpad</a>`+docs.map((d,i)=>`<div class="doc"><div class="dh"><b>${d[0]}</b><button class="cp" data-copy="${i}">Copiar</button></div><textarea readonly id="doc${i}" rows="6"></textarea></div>`).join('');
+ ev.innerHTML=alertas(p).map(a=>`<div class="al ${a[0]}">${esc(a[1])}</div>`).join('')+(docs.length>1?'<button class="cp allcp" data-copy="all">Copiar tudo</button>':'')+`<div class="chips" style="margin-bottom:6px"><button class="cp" data-padnow="1">Mandar pro dontpad</button><a class="cp padbtn" style="margin:0" data-pad="one" href="${esc(padUrl())}" target="_blank" rel="noopener">Abrir dontpad</a></div><p class="note padst" style="margin:0 0 16px">${esc(padMsg)}</p>`+docs.map((d,i)=>`<div class="doc"><div class="dh"><b>${d[0]}</b><button class="cp" data-copy="${i}">Copiar</button></div><textarea readonly id="doc${i}" rows="6"></textarea></div>`).join('');
  docs.forEach((d,i)=>{const t=$('#doc'+i);t.value=d[1];t.style.height='auto';t.style.height=t.scrollHeight+4+'px'});
  ev.insertAdjacentHTML('beforeend',rxHTML(p));
  ev._docs=docs;
@@ -595,6 +612,7 @@ document.addEventListener('click',e=>{
  const a=e.target.closest('a[data-pad]');
  if(a){const p=cur(),txt=a.dataset.pad=='all'?textoTodos():docsOf(p).map(d=>d[1]).join(SEP);save();try{navigator.clipboard.writeText(txt).catch(()=>{})}catch(err){}return}
  const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.padnow){save();clearTimeout(padTimer);padEnviar(textoTodos(),true);return}
  if(t.id=='padnew'){arm(t,'Toque de novo para trocar',()=>{const old=S.pad;do{S.pad='';padCode()}while(S.pad==old);save();lista()});return}const p=cur();
  if(t.dataset.view){S.view=t.dataset.view;save();render()}
  else if(t.dataset.pk){S.sel=S.sel||{};S.sel[S.view]=t.dataset.pk;save();prescView();if(innerWidth<900)$('#pdoc').scrollIntoView({behavior:'smooth',block:'start'})}
@@ -603,7 +621,7 @@ document.addEventListener('click',e=>{
  else if(t.id=='add'){const n=novo();S.pts.push(n);S.cur=n.id;save();render()}
  else if(t.id=='back'){S.cur=null;save();render()}
  else if(t.id=='del')arm(t,'Toque de novo',()=>{S.pts=S.pts.filter(x=>x.id!=S.cur);S.cur=null;save();render()});
- else if(t.id=='wipe')arm(t,'Toque de novo para apagar tudo',()=>{S={pts:[],cur:null,view:'leitos',sel:S.sel};save();render()});
+ else if(t.id=='wipe')arm(t,'Toque de novo para apagar tudo',()=>{S={pts:[],cur:null,view:'leitos',sel:S.sel,pad:S.pad,padAuto:S.padAuto};clearTimeout(padTimer);save();render();padEnviar('',true)});
  else if(t.dataset.ck&&p){const k=t.dataset.ck,v=+t.dataset.v,o=p.c[k]||{};p.c[k]=o.s==v?{}:{s:v,t:o.t};save();check(p);out(p);if(v==2&&p.c[k].s==2){const i=$('#ct_'+k);if(i)i.focus()}}
  else if(t.id=='allok'&&p){itens(p).forEach(x=>{if(!cst(p,x.k))p.c[x.k]={s:1}});save();check(p);out(p)}
  else if(t.dataset.copy!=null){const d=$('#out')._docs||[],i=t.dataset.copy,txt=i=='all'?d.map(x=>x[1]).join('\n\n------------------------------\n\n'):d[+i][1];copiar(t,txt,$('#doc'+(i=='all'?0:i)))}
@@ -621,6 +639,7 @@ function onIn(e){
  save();out(p);
 }
 document.addEventListener('input',onIn);
+document.addEventListener('change',e=>{if(e.target.id=='padauto'){S.padAuto=e.target.checked;save();if(S.padAuto)padEnviar(textoTodos(),true);else padSt('Automático desligado.')}});
 document.addEventListener('change',e=>{if(e.target.tagName=='SELECT'||e.target.type=='checkbox')onIn(e)});
 setInterval(()=>{if(!cur()&&S.view=='leitos')lista()},60000);
 function start(d){S=d&&d.pts?d:load()||seed();if(!S.pts)S={pts:[],cur:null};S.pts=S.pts.map(x=>novo(x));render()}
