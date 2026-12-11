@@ -117,6 +117,22 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
 .seg button{min-width:84px;padding:0 10px;font-size:14px}
 .seg .on1{background:var(--ok);border-color:var(--ok);color:var(--on)}
 .seg .on2{background:var(--bad);border-color:var(--bad);color:var(--on)}
+.egtx{grid-column:1/-1;margin:0;font-size:14px;line-height:1.4;text-align:left;font-weight:500;background:var(--card);min-height:0;padding:8px 10px;white-space:pre-wrap}
+.eg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:max(14px,env(safe-area-inset-top,0px)) 12px 12px;overflow-y:auto;overscroll-behavior:contain}
+.egbox{width:min(560px,100%);background:var(--card);color:var(--ink);border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.egbox h3{font-size:18px;margin-bottom:6px}
+.egbox textarea{text-transform:uppercase;font-size:16px;line-height:1.4;resize:vertical}
+.egbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.egbtns .cp{flex:1 1 120px}
+.ckg{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}
+.ckg .chip{font-size:14px;padding:8px 12px;text-transform:uppercase}
+.ckg .chip:has(input:checked){background:var(--okbg);border-color:var(--ok);color:var(--ink)}
+.ckg .chip input{accent-color:var(--ok)}
+.ustx{margin:0 0 10px;font-size:14px;line-height:1.4;text-align:left;font-weight:500;min-height:0;padding:8px 10px;width:100%;background:var(--okbg);border-color:var(--ok);white-space:pre-wrap}
+.egbox label.opt{flex-direction:row;align-items:flex-start;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0 0;font-weight:500;font-size:14px;line-height:1.35}
+.egbox label.opt input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--pri)}
+.egbox label.opt:has(input:checked){border-color:var(--pri);background:var(--soft)}
+.uslb{margin-top:10px}
 .al{padding:10px 12px;border-radius:10px;margin-bottom:8px;font-size:15px}
 .al.bad{background:var(--badbg);color:var(--bad);font-weight:600}
 .al.warn{background:var(--warnbg);color:var(--warn)}
@@ -303,17 +319,28 @@ function paExtView(p){const el=$('#paext');if(!el)return;const l=p.paL||[],alt=p
  el.innerHTML=`<div class="paext"><p class="sub" style="margin-top:4px">${alt?'PA alterada: registre outras aferições':'Outras aferições'}</p>${l.map((x,i)=>`<div class="parow"><input type="date" data-pl="${i}:dt" id="pl${i}dt" value="${esc(x.dt)}"><input type="time" data-pl="${i}:h" id="pl${i}h" value="${esc(x.h)}"><span class="pabox"><input inputmode="numeric" data-pl="${i}:s" id="pl${i}s" placeholder="120" value="${esc(x.s)}"><b>x</b><input inputmode="numeric" data-pl="${i}:d" id="pl${i}d" placeholder="80" value="${esc(x.d)}"></span><button data-padel="${i}" aria-label="Remover aferição">✕</button></div>`).join('')}<button id="paadd">+ Adicionar aferição</button></div>`}
 function alergTxt(p){const a=U(p.alerg),l=[];if(p.aDip)l.push('DIPIRONA');if(p.aAmox)l.push('AMOXICILINA');return(!a||a=='NEGA')&&l.length?l.join(', '):a||'NEGA'}
 function condX(p){const x=U(p.conduta);return x?x.split('\n').filter(Boolean).map(l=>l.startsWith('-')?l:'- '+l).join('\n'):''}
-const labsG=p=>[p.hb?'HB '+String(p.hb).trim():'',...U(p.labs).split('\n')].filter(s=>s.trim()).join('\n');
+const labsG=p=>[p.hb?'HB '+String(p.hb).trim():'',usTxt(p),...U(p.labs).split('\n')].filter(s=>s.trim()).join('\n');
 
+// Estado geral: padrão ou texto alterado (p.eg) digitado no painel "Alterado".
+const egPadrao=p=>'EM BOM ESTADO GERAL, LUCIDA E ORIENTADA NO TEMPO E ESPACO, ACIANOTICA, ANICTERICA, '+ph(p,'febre')+', NUTRIDA E HIDRATADA';
+const egTxt=p=>{const x=U(p.eg).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').replace(/[\s,.;]+$/,'');return x||egPadrao(p)};
+function egView(p){const el=$('#egv');if(!el)return;const a=!!U(p.eg);
+ el.className='row s'+(a?2:1);el.innerHTML=`<span class="lb">Estado geral</span><span class="seg"><button data-eg="0" class="${a?'':'on1'}">Padrão</button><button data-eg="1" class="${a?'on2':''}">Alterado</button></span>${a?`<button class="egtx" data-eg="1" aria-label="Editar estado geral">${esc(egTxt(p))}</button>`:''}`}
+function sheet(){let m=$('#egm');if(!m){m=document.createElement('div');m.id='egm';m.className='eg';m.hidden=true;document.body.appendChild(m)}return m}
+function egAbrir(p){const m=sheet();
+ m.innerHTML=`<div class="egbox" role="dialog" aria-modal="true" aria-labelledby="egh"><h3 id="egh">Estado geral alterado</h3><p class="note" style="margin:0 0 8px">Edite só o que difere do padrão. Este texto entra no lugar de "Em bom estado geral… nutrida e hidratada" na evolução.</p><textarea id="egta" rows="5" autocapitalize="characters">${esc(U(p.eg)||egPadrao(p))}</textarea><div class="egbtns"><button class="cp" data-egok="1">Salvar</button><button data-egx="1">Cancelar</button><button data-egpad="1">Voltar ao padrão</button></div></div>`;
+ m.hidden=false;const ta=$('#egta');setTimeout(()=>{ta.focus();try{ta.setSelectionRange(ta.value.length,ta.value.length)}catch(x){}},50)}
+function usCancela(p){egFechar();if(p.us&&p.us.on&&!p.us.laudo){p.us.on=false;save();usView(p);out(p)}}
+function egFechar(){const m=$('#egm');if(m){m.hidden=true;m.innerHTML=''}}
 function corpo(p){
  const g=TIPOS[p.tipo].g,E=k=>ph(p,k),qx=queixas(p);
  let t;
- if(g=='ab')t='PACIENTE ESTAVEL, EM BOM ESTADO GERAL, LUCIDA E ORIENTADA NO TEMPO E ESPACO, ACIANOTICA, ANICTERICA, '+E('febre')+', NUTRIDA E HIDRATADA, ATIVA E COLABORATIVA AO EXAME. INTERNADA EM LEITO DE ENFERMARIA DEVIDO RESTOS OVULARES/ABORTO RETIDO, '+(qx.length?'ATUALMENTE REFERE '+qx.join(' E '):'ATUALMENTE SEM QUEIXAS')+'.';
+ if(g=='ab')t='PACIENTE ESTAVEL, '+egTxt(p)+', ATIVA E COLABORATIVA AO EXAME. INTERNADA EM LEITO DE ENFERMARIA DEVIDO RESTOS OVULARES/ABORTO RETIDO, '+(qx.length?'ATUALMENTE REFERE '+qx.join(' E '):'ATUALMENTE SEM QUEIXAS')+'.';
  else if(g=='pielo'){const ex=EXAME.filter(x=>inG(x,g)&&cst(p,x.k)==2).map(x=>U(p.c[x.k].t||x.a));
   t='PACIENTE SEGUE EM LEITO DE ENFERMARIA CLINICAMENTE E HEMODINAMICAMENTE ESTAVEL, '+(qx.length?'QUEIXANDO-SE DE '+qx.join(', '):'SEM QUEIXAS')+'.'+(ex.length?' AO EXAME: '+ex.join(', ')+'.':'')}
  else{
   const pre={ces1:'PACIENTE SEGUE ESTAVEL EM LEITO DE ENFERMARIA, ',ces2:'PACIENTE ESTAVEL EM LEITO DE ENFERMARIA, ',pn1:'PACIENTE ESTAVEL, ',cur1:'PACIENTE ESTAVEL, '}[p.tipo];
-  const geral=pre+'EM BOM ESTADO GERAL, LUCIDA E ORIENTADA NO TEMPO E ESPACO, ACIANOTICA, ANICTERICA, '+E('febre')+', NUTRIDA E HIDRATADA, ATIVA E COLABORATIVA AO EXAME.';
+  const geral=pre+egTxt(p)+', ATIVA E COLABORATIVA AO EXAME.';
   const Q=qx.length?'REFERE '+qx.join(', '):'SEM QUEIXAS';
   if(g=='cur')t=geral+'\n'+E('loq')+', '+Q+'.';
   else{const m=[E('loq'),E('mama'),E('ut'),E('edema'),Q].join(', ')+'.';t=g=='ces'?geral+' '+m+' '+E('fo'):geral+'\n'+m+'\n'+E('per')}
@@ -328,7 +355,23 @@ COND.pn1=COND.ces2;
 const PLANO={ces:'- ALTA APOS 48H DO PARTO CESARIANO NA AUSENCIA DE INTERCORRENCIAS E ALTERACOES DOS EXAMES LABORATORIAIS POS PARTO.',
  pn:'- ALTA APOS 24H DO PARTO ESPONTANEO NA AUSENCIA DE INTERCORRENCIAS E ALTERACOES DOS EXAMES LABORATORIAIS POS PARTO.',
  cur:'- ALTA APOS 24H DA CURETAGEM NA AUSENCIA DE INTERCORRENCIAS E ALTERACOES DOS EXAMES LABORATORIAIS POS CURETAGEM.'};
-function conduta(p){const c=TIPOS[p.tipo].alta&&p.semAlta?'- VIDE PRESCRICAO':COND[p.tipo],x=condX(p);return x?c+'\n'+x:c}
+// Caixinhas de conduta: padrão do tipo (vêm marcadas) + opcionais (vêm desmarcadas). p.cd guarda só o que foi trocado.
+const CD_STD={ces1:COND.ces1.split('\n'),ces2:COND.ces2.split('\n').map(l=>l.replace(/^- /,'')),cur1:COND.cur1.split('\n').map(l=>l.replace(/^- /,'')),ab:['VIGILANCIA CLINICA, HEMODINAMICA E INFECCIOSA','VIDE PRESCRICAO'],pielo:['MONITORAMENTO DE SINAIS VITAIS','MANTENHO SINTOMATICOS']};CD_STD.pn1=CD_STD.ces2;
+// Para acrescentar uma caixinha opcional, coloque o texto nesta lista.
+const CD_OPC=['SOLICITO USTV'];
+const cdStd=p=>TIPOS[p.tipo].alta&&p.semAlta?['VIDE PRESCRICAO']:CD_STD[p.tipo];
+const cdItens=p=>{const c=p.cd||{};return cdStd(p).map(t=>({t,on:c[t]!==false})).concat(CD_OPC.filter(t=>!cdStd(p).includes(t)).map(t=>({t,on:c[t]===true})))};
+const cdLinhas=p=>cdItens(p).filter(x=>x.on).map(x=>(p.tipo=='ces1'&&!p.semAlta&&CD_STD.ces1.includes(x.t)?'':'- ')+x.t);
+function cdView(p){const el=$('#cdv');if(!el)return;el.innerHTML=cdItens(p).map((x,i)=>`<label class="chip"><input type="checkbox" data-cd="${esc(x.t)}"${x.on?' checked':''}>${esc(x.t)}</label>`).join('')}
+function conduta(p){return cdLinhas(p).concat(condX(p)||[]).join('\n')}
+// USTV nos exames complementares: p.us={on,dt,laudo:1|2,m}
+const US_LAUDO={1:'RESTOS OVULARES NA CAVIDADE UTERINA COM ESPESSURA DE CERCA DE ',2:'A CAVIDADE UTERINA ENCONTRA-SE PARCIALMENTE PREENCHIDA POR CONTEUDO HETEROGENEO, PREDOMINANTEMENTE HIPERECOGENICO, MEDINDO '};
+const usM=m=>{const x=U(m).replace(/\s*CM\.?$/,'');return x?x+' CM':'___ CM'};
+const usTxt=p=>{const u=p.us;if(!u||!u.on)return'';return'USTV ('+br(u.dt)+'): '+(u.laudo?US_LAUDO[u.laudo]+usM(u.m):'___')};
+function usView(p){const el=$('#usv');if(!el)return;const u=p.us||{};el.innerHTML=`<div class="ckg" style="margin:0 0 8px"><label class="chip"><input type="checkbox" data-us="1"${u.on?' checked':''}>USTV</label></div>${u.on?`<button class="ustx" data-usab="1" aria-label="Editar USTV">${esc(usTxt(p))}</button>`:''}`}
+function usAbrir(p){const u=p.us||{},m=sheet();
+ m.innerHTML=`<div class="egbox" role="dialog" aria-modal="true" aria-labelledby="ush"><h3 id="ush">USTV</h3><label class="uslb">Data do exame<input type="date" id="usdt" value="${esc(u.dt||ymd(new Date()))}"></label><p class="sub" style="margin:12px 0 0">Como foi laudado</p>${[1,2].map(k=>`<label class="opt"><input type="radio" name="uslaudo" value="${k}"${(u.laudo||1)==k?' checked':''}><span>${esc(US_LAUDO[k])}<b>X CM</b></span></label>`).join('')}<label class="uslb">Medida em cm (ex.: 1,9 ou 2,1 X 1,5)<input id="usm" inputmode="decimal" autocapitalize="characters" value="${esc(u.m||'')}" placeholder="1,9"></label><div class="egbtns"><button class="cp" data-usok="1">Salvar</button><button data-usx="1">Cancelar</button></div></div>`;
+ m.hidden=false;setTimeout(()=>{const i=$('#usm');if(i)i.focus()},50)}
 function cabecalho(p){
  const T=TIPOS[p.tipo],g=T.g,cur=g=='cur',d=cur?'DA CURETAGEM':'DO PARTO',L=[T.titulo];
  if(g=='ces')L.push('# INDICACAO: '+U(p.ind));
@@ -339,11 +382,11 @@ function cabecalho(p){
 }
 function evAb(p){
  const o=ig(p),x=condX(p);
- if(p.curta){const L=['EVOLUCAO ABORTO RETIDO:','','PACIENTE EM ENFERMARIA, AGUARDANDO DILATACAO PARA CURETAGEM, BEG, COLABORATIVA','EXAME FISICO: TV: '+ph(p,'tv'),'CD: MANTENHO PRESCRICAO'];if(x)L.push(x);return L.join('\n')}
+ if(p.curta){const L=['EVOLUCAO ABORTO RETIDO:','','PACIENTE EM ENFERMARIA, AGUARDANDO DILATACAO PARA CURETAGEM, BEG, COLABORATIVA','EXAME FISICO: TV: '+ph(p,'tv'),'CD: MANTENHO PRESCRICAO'];L.push(...cdItens(p).filter(o=>o.on&&CD_OPC.includes(o.t)).map(o=>'- '+o.t));if(x)L.push(x);return L.join('\n')}
  const igs=[p.dum?'IG(DUM):'+(o.dum||'___')+';':'',p.usgData||p.usgIg?'IG(1°USG:'+br(p.usgData)+':'+U(p.usgIg)+'):'+(o.usg||'___')+';':''].filter(Boolean).join(' ');
  const L=['EVOLUCAO MEDICA - ABORTO RETIDO','','#ADMISSAO HRJL: '+br(p.data),'#TS: '+(U(p.ts)||'___'),'#VDRL: '+(U(p.vdrl)||'NR')+'                                             HIV: '+(U(p.hiv)||'NR'),'#COMORBIDADES: '+(U(p.comorb)||'NEGA')+'                    ALERGIAS: '+alergTxt(p),'#'+(gpaTxt(p))+'                                                '+igs,'','#HDA: '+U(p.hda),'','#EVOLUCAO MEDICA DIARIA: '+corpo(p),'PA '+paTxt(p)+'MMHG'+paHist(p),'','EF:','- AO TOQUE VAGINAL: '+ph(p,'tv')];
  const lb=labsG(p);if(lb)L.push('','#EXAMES COMPLEMENTARES',lb);
- L.push('','#CONDUTA:','- VIGILANCIA CLINICA, HEMODINAMICA E INFECCIOSA','- VIDE PRESCRICAO');if(x)L.push(x);
+ L.push('','#CONDUTA:',conduta(p));
  return L.join('\n');
 }
 function evPielo(p){
@@ -354,7 +397,7 @@ function evPielo(p){
  if(uso)L.push('EM USO: '+uso);
  L.push('#EVOLUCAO DIARIA: '+corpo(p),'PA: '+paTxt(p)+' TAX '+(U(p.tax)||'___')+(U(p.bcf)?' BCF '+U(p.bcf).replace(/\s*BPM$/,'')+'BPM':'')+paHist(p));
  const lb=labsG(p);if(lb)L.push('#EXAMES COMPLEMENTARES',lb);
- L.push('CONDUTA:','- MONITORAMENTO DE SINAIS VITAIS','- MANTENHO SINTOMATICOS');if(x)L.push(x);
+ L.push('CONDUTA:',conduta(p));
  return L.join('\n');
 }
 function evolucao(p){
@@ -362,7 +405,7 @@ function evolucao(p){
  if(g=='ab')return evAb(p);
  if(g=='pielo')return evPielo(p);
  const L=[cabecalho(p),'# EVOLUCAO MEDICA DIARIA: '+corpo(p),'PA: '+paTxt(p)+' MMHG'+paHist(p)];
- if(p.hb||U(p.labs))L.push('','# EXAMES COMPLEMENTARES',[p.hb?'HB '+p.hb:'',U(p.labs)].filter(Boolean).join(' | '));
+ if(p.hb||U(p.labs)||usTxt(p))L.push('','# EXAMES COMPLEMENTARES',[p.hb?'HB '+p.hb:'',usTxt(p),U(p.labs)].filter(Boolean).join(' | '));
  L.push('','# CONDUTA:',conduta(p),'','# PLANO TERAPEUTICO INDIVIDUALIZADO:',PLANO[g]);
  return L.join('\n');
 }
@@ -633,11 +676,13 @@ function form(p){
  <div class="g4">${['gG:Gesta','gPC:Cesáreas','gPN:Normais','gA:Abortos'].map(x=>{const[k,l]=x.split(':');return`<label>${l}<input type="number" inputmode="numeric" min="0" max="30" data-f="${k}" id="f_${k}" value="${esc(p[k])}"></label>`}).join('')}</div><p class="hint" id="gpav"></p><div class="g2">${fld('comorb','Comorbidades',p)}${fld('alerg','Alergias',p)}</div>
  ${gest}${extra}
  <div class="chips">${chk('aDip','Alérgica a dipirona',p)}${pu&&(g!='pn'||p.rafia)?chk('aAmox','Alérgica a amoxicilina',p):''}${pu?chk('aCef','Alérgica a cefalosporina',p):''}${g=='pn'?chk('rafia','Rafia de laceração',p):''}${g=='ces'||g=='pn'?chk('natimorto','Natimorto',p):''}</div></div>
+ ${g!='pielo'?'<div class="pane" style="padding:10px"><div id="egv" class="row" style="margin:0"></div></div>':''}
  <div class="pane" id="check"></div>
  <div class="pane"><h3>Sinais e conduta</h3><div class="g2"><label>PA (mmHg)<span class="pabox"><input inputmode="numeric" maxlength="3" data-f="pas" id="f_pas" placeholder="120" value="${esc(p.pas)}"><b>x</b><input inputmode="numeric" maxlength="3" data-f="pad" id="f_pad" placeholder="80" value="${esc(p.pad)}"></span></label>${fld('hb','Hb (se tiver)',p)}<div id="paext" class="paext"></div></div>
  ${g=='pielo'?`<div class="g2">${fld('tax','TAX (ex.: 36,7)',p)}${fld('bcf','BCF (opcional)',p)}</div>`:''}
  ${txa('outros','Outros achados',p)}
- ${pu?fld('labs','Exames complementares',p):txa('labs','Exames complementares (um por linha)',p,3)}
+ ${g!='pielo'?'<div id="usv"></div>':''}${pu?fld('labs','Exames complementares',p):txa('labs','Exames complementares (um por linha)',p,3)}
+ <p class="sub" style="margin:4px 0 6px">Conduta</p><div class="ckg" id="cdv"></div>
  ${txa('conduta','Conduta extra (uma por linha)',p)}
  <div class="chips" id="chipsS">${chipsS}</div></div>`;
 }
@@ -735,7 +780,7 @@ function render(){
  $('#ed').hidden=!p;$('#tabs').hidden=!!p||v=='pc';$('#lista').hidden=!!p||v!='leitos';$('#presc').hidden=!!p||v=='leitos'||v=='pc';$('#pcv').hidden=!!p||v!='pc';
  clearInterval(pcTimer);if(!p&&v=='pc')pcTimer=setInterval(()=>pcBuscar(true),20000);
  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.view==v));
- if(p){form(p);paExtView(p);dpoView(p);gpaView(p);check(p);out(p)}else if(v=='pc')pcView();else if(v!='leitos')prescView();else lista();
+ if(p){egFechar();form(p);paExtView(p);dpoView(p);gpaView(p);egView(p);cdView(p);usView(p);check(p);out(p)}else if(v=='pc')pcView();else if(v!='leitos')prescView();else lista();
  window.scrollTo(0,0);
 }
 function arm(b,msg,fn){if(b.dataset.arm){fn();return}const o=b.textContent;b.dataset.arm=1;b.textContent=msg;setTimeout(()=>{delete b.dataset.arm;b.textContent=o},4000)}
@@ -746,6 +791,16 @@ function copiar(t,txt,ta){
 
 document.addEventListener('click',e=>{
  const pm=$('#perfmenu');if(pm&&!pm.hidden&&!e.target.closest('.perfwrap')){pm.hidden=true}
+ if(e.target.id=='egm'){if($('#ush')&&cur())usCancela(cur());else egFechar();return}
+ {const b=e.target.closest('button'),p=cur();if(b&&p){
+  if(b.dataset.eg=='1'){egAbrir(p);return}
+  if(b.dataset.eg=='0'){p.eg='';save();egView(p);out(p);return}
+  if(b.dataset.egok){const v=$('#egta').value,x=U(v).replace(/\s+/g,' ').replace(/[\s,.;]+$/,'');p.eg=x&&x!=egPadrao(p)?v.trim():'';egFechar();save();egView(p);out(p);return}
+  if(b.dataset.egpad){p.eg='';egFechar();save();egView(p);out(p);return}
+  if(b.dataset.egx){egFechar();return}
+  if(b.dataset.usab){usAbrir(p);return}
+  if(b.dataset.usok){const r=document.querySelector('input[name=uslaudo]:checked');p.us=Object.assign(p.us||{},{on:true,dt:$('#usdt').value,laudo:r?+r.value:1,m:$('#usm').value.trim()});egFechar();save();usView(p);out(p);return}
+  if(b.dataset.usx){usCancela(p);return}}}
  const t=e.target.closest('button');if(!t)return;
  if(t.dataset.padnow){save();clearTimeout(padTimer);padEnviar();return}
  if(t.id=='paadd'&&cur()){const p=cur();(p.paL=p.paL||[]).push({dt:ymd(new Date()),h:'',s:'',d:''});save();paExtView(p);const i=$('#pl'+(p.paL.length-1)+'h');if(i)i.focus();return}
@@ -776,17 +831,21 @@ document.addEventListener('click',e=>{
 function onIn(e){
  const el=e.target,p=cur();if(!p)return;
  if(el.dataset.f){const f=el.dataset.f;if(f=='pas'||f=='pad'){el.value=el.value.replace(/\D/g,'').slice(0,3);p[f]=el.value;paSync(p);delete p.ex;if(f=='pas'&&el.value.length==3)$('#f_pad').focus();paExtView(p);save();out(p);return}if((f=='q'||f=='l')&&el.value!==el.value.toUpperCase()){const c=el.selectionStart;el.value=el.value.toUpperCase();try{el.setSelectionRange(c,c)}catch(x){}}p[f]=el.type=='checkbox'?el.checked:el.value;delete p.ex;
-  if(f=='tipo'||f=='rafia'){save();form(p);paExtView(p);dpoView(p);gpaView(p);check(p);out(p);return}
-  if(f=='data'||f=='hora'){const mud=autoTipo(p);if(mud){$('#f_tipo').value=p.tipo;$('#chipsS').innerHTML=chipsHTML(p)}dpoView(p,mud)}
+  if(f=='tipo'||f=='rafia'){save();form(p);paExtView(p);dpoView(p);gpaView(p);egView(p);cdView(p);usView(p);check(p);out(p);return}
+  if(f=='semAlta')cdView(p);
+  if(f=='data'||f=='hora'){const mud=autoTipo(p);if(mud){$('#f_tipo').value=p.tipo;$('#chipsS').innerHTML=chipsHTML(p);cdView(p)}dpoView(p,mud)}
   if(f[0]=='g'&&f.length<=3)gpaView(p);
   if(f=='q'||f=='l')$('#edt').textContent=rotulo(p);}
  else if(el.dataset.pl!=null){const[i,k]=el.dataset.pl.split(':');if(k=='s'||k=='d')el.value=el.value.replace(/\D/g,'').slice(0,3);p.paL[+i][k]=el.value;if(k=='s'&&el.value.length==3){const n=$('#pl'+i+'d');if(n)n.focus()}}
  else if(el.dataset.rx!=null){p.rx.k[el.dataset.rx]=el.checked}
+ else if(el.dataset.cd!=null){if(e.type!='change')return;const t=el.dataset.cd,std=cdStd(p).includes(t);p.cd=p.cd||{};if(el.checked==std)delete p.cd[t];else p.cd[t]=el.checked}
+ else if(el.dataset.us){if(e.type!='change')return;p.us=Object.assign(p.us||{},{on:el.checked});save();usView(p);out(p);if(el.checked)usAbrir(p);return}
  else if(el.dataset.ct){const k=el.dataset.ct;p.c[k]=Object.assign(p.c[k]||{s:2},{t:el.value})}
  else return;
  save();out(p);
 }
 document.addEventListener('input',onIn);
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&$('#egm')&&!$('#egm').hidden)egFechar()});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.fin){const[id,k]=e.target.dataset.fin.split(':'),p=S.pts.find(x=>x.id==id);if(p){finK(p)[k]=e.target.checked;save();lista()}return}
  if(e.target.id=='padauto'){S.padAuto=e.target.checked;save();if(S.padAuto)padEnviar();else padSt('Automático desligado.')}});
 document.addEventListener('change',e=>{if(e.target.tagName=='SELECT'||e.target.type=='checkbox')onIn(e)});
