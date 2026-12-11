@@ -37,6 +37,16 @@ button{cursor:pointer;border:1px solid var(--line);background:var(--card);border
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
 .ghost{background:transparent;border-color:currentColor}
 .top .ghost{color:var(--on)}
+.topbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.perfwrap{position:relative}
+.perfmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;width:min(300px,calc(100vw - 32px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.pfrow{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;margin-bottom:6px}
+.pfsel{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pfsel.on{background:var(--soft);border-color:var(--pri);color:var(--pri)}
+.pfadd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:8px}
+.pfadd input{padding:8px 10px}
+.pfvazio{font-size:13px;color:var(--mut);margin:6px 2px}
+@media(max-width:600px){.perfwrap{position:static}.top .in{position:relative}.perfmenu{left:0;right:auto}}
 .tabs{display:flex;gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin-bottom:18px;max-width:620px}
 .rx{flex-direction:row;align-items:flex-start;gap:10px;padding:10px;border-radius:10px;margin-bottom:6px;background:var(--soft);color:var(--ink);font-weight:500}
 .rx input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--ok)}
@@ -157,7 +167,7 @@ a.padbtn{background:transparent;color:var(--pri);margin-bottom:16px}
 </head>
 <body>
 
-<header class="top band"><div class="in"><div><h1>Visita GO</h1><p>Evolução, receita, resumo de alta e prescrições</p></div><button id="wipe" class="ghost">Encerrar plantão</button></div></header>
+<header class="top band"><div class="in"><div><h1>Visita GO</h1><p>Evolução, receita, resumo de alta e prescrições</p></div><div class="topbtns"><div class="perfwrap"><button id="perfbtn" class="ghost">Escolher perfil ▾</button><div id="perfmenu" class="perfmenu" hidden></div></div><button id="wipe" class="ghost">Encerrar plantão</button></div></div></header>
 <main class="band">
 <nav class="tabs" id="tabs"><button data-view="leitos">Leitos</button><button data-view="presc">Prescrições</button><button data-view="desc">Descrições</button><button data-view="ped">Lembretes</button></nav>
 <section id="lista">
@@ -204,7 +214,7 @@ const EXAME=[
  {k:'edema',l:'Edema de membros',n:'SEM EDEMAS EM MEMBROS',g:'ces pn',a:'EDEMA EM MMII'},
  {k:'fo',l:'Ferida operatória',n:'FERIDA OPERATORIA LIMPA E SECA, SEM SINAIS DE INFECCAO OU DEISCENCIA.',g:'ces',a:'FERIDA OPERATORIA COM HIPEREMIA'},
  {k:'per',l:'Períneo',n:'REVISAO DO CANAL DE PARTO: PERINEO INTEGRO',g:'pn',a:'REVISAO DO CANAL DE PARTO: '},
- {k:'tv',l:'Toque vaginal',n:'IMPERVIO, SEM SANGRAMENTO',g:'ab',a:'COLO PERVIO, '},
+ {k:'tv',l:'Toque vaginal',n:'COLO IMPERVIO, SANGRAMENTO EM DEDO DE LUVA',g:'ab',a:'COLO PERVIO, '},
  {k:'gio',l:'Giordano',n:'',g:'pielo',a:'GIORDANO POSITIVO A DIREITA'},
  {k:'du',l:'Dinâmica uterina',n:'',g:'pielo',a:'DINAMICA UTERINA PRESENTE'}
 ];
@@ -632,7 +642,11 @@ function check(p){
 function docsOf(p){const d=[['Evolução',evolucao(p)]];if(altaHoje(p))d.push(['Receita de alta (2 vias)',receita(p)],['Resumo de alta (2 vias)',resumo(p)]);return d}
 const SEP='\n\n------------------------------\n\n';
 const TOPIC='vgo-laercio-221kj6pte0s2jv',CHAVE='pmit2bytf5dvtgrrli4417fp';
-const padCode=()=>TOPIC;
+const slug=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const padCode=()=>TOPIC+'-'+slug(S.perfil);
+function perfView(){const b=$('#perfbtn'),m=$('#perfmenu');if(!b)return;b.textContent=(S.perfil?'Perfil: '+S.perfil:'Escolher perfil')+' ▾';
+ const L=S.perfis||[];m.innerHTML=(L.length?L.map(n=>`<div class="pfrow"><button class="pfsel${n==S.perfil?' on':''}" data-perf="${esc(n)}">${n==S.perfil?'✓ ':''}${esc(n)}</button><button class="pfdel" data-perfdel="${esc(n)}" aria-label="Remover perfil ${esc(n)}">✕</button></div>`).join(''):'<p class="pfvazio">Nenhum perfil neste aparelho.</p>')+`<form id="perfform" class="pfadd"><input id="perfnome" placeholder="Seu nome e sobrenome" autocomplete="off" autocapitalize="characters"><button class="cp" type="submit">Adicionar</button></form><p class="pfvazio">Cada perfil tem o seu canal: o computador só recebe as pacientes do perfil escolhido.</p>`}
+function trocaPerfil(n){S.perfil=n;padUlt=null;pcUlt=0;pcDados=null;pcSel='';save();$('#perfmenu').hidden=true;perfView();render()}
 const NTFY='https://ntfy.sh/';
 const ordenados=()=>[...S.pts].sort((a,b)=>(a.q+'.'+a.l).localeCompare(b.q+'.'+b.l,'pt',{numeric:true}));
 const pacote=()=>({t:Date.now(),pts:ordenados().map(p=>({n:'QUARTO '+(p.q||'?')+'  ·  '+(temLetra(p.l)?U(p.l):'LEITO '+(p.l||'?'))+'  ·  '+U(TIPOS[p.tipo].nome).replace(' · ',' - '),r:rotulo(p),docs:docsOf(p).concat((()=>{const L=rxItens(p).L;return L.length?[['Prescrição do dia',L.map(x=>'- '+x.t).join('\n')]]:[]})())}))});
@@ -649,10 +663,11 @@ let padTimer=null,padUlt=null,padMsg='';
 function padSt(m){padMsg=m;document.querySelectorAll('.padst').forEach(el=>el.textContent=m)}
 const hhmm=(d=new Date())=>pad(d.getHours())+':'+pad(d.getMinutes());
 async function padEnviar(vazio){
+ if(!S.perfil){padSt('Escolha seu perfil no botão do topo pra mandar pro computador.');return}
  const obj=vazio?{t:Date.now(),pts:[]}:pacote(),k=JSON.stringify(obj.pts);
  if(!vazio&&k===padUlt){padSt('Já está atualizado no computador ✓');return}
  padSt('Enviando…');
- try{const body=await cifrar(obj,CHAVE,TOPIC);const r=await fetch(NTFY+padCode(),{method:'PUT',body,headers:{Filename:'visita-go.txt'}});if(!r.ok)throw new Error('erro '+r.status);padUlt=k;padSt((vazio?'Computador limpo às ':'Enviado às ')+hhmm()+' ✓')}
+ try{const body=await cifrar(obj,CHAVE,padCode());const r=await fetch(NTFY+padCode(),{method:'PUT',body,headers:{Filename:'visita-go.txt'}});if(!r.ok)throw new Error('erro '+r.status);padUlt=k;padSt((vazio?'Computador limpo às ':'Enviado às ')+hhmm()+' ✓')}
  catch(e){padSt(navigator.onLine===false?'Sem internet: envia sozinho quando a conexão voltar.':'Não consegui enviar ('+(e.message||e)+'). Toque em "Mandar agora".')}
 }
 function padAgendar(){if(S.padAuto===false||!S.pts||!S.pts.length)return;clearTimeout(padTimer);padTimer=setTimeout(()=>padEnviar(),12000)}
@@ -669,19 +684,20 @@ async function baixarRelatorio(b){
 function padView(){$('#pad').innerHTML=`<h3>Passar pro computador</h3><div class="chips" style="grid-column:1/-1"><button class="cp" data-padnow="1">Mandar agora</button><label class="chip"><input type="checkbox" id="padauto"${S.padAuto!==false?' checked':''}>Mandar automático</label><button id="pcabrir">Estou no computador: receber</button><button id="relat">Baixar relatório</button></div><p><b class="padst">${esc(padMsg)}</b><br>Com o automático ligado, o celular manda as evoluções sozinho uns segundos depois de cada mudança e ao voltar pra lista. No computador do hospital, abra este mesmo link e toque em "Estou no computador: receber". "Encerrar plantão" limpa o que está lá.</p>`}
 let pcUlt=0,pcDados=null,pcTimer=null,pcSel='';
 function pcView(){
- $('#pcv').innerHTML=`<div class="edbar"><button data-view="leitos">← Voltar</button><h2>Receber no computador</h2></div><div class="chips" style="margin-bottom:14px"><button class="cp" id="pcbuscar">Atualizar agora</button><b id="pcst" style="align-self:center"></b></div><div id="pcout"></div>`;
+ $('#pcv').innerHTML=`<div class="edbar"><button data-view="leitos">← Voltar</button><h2>Receber no computador</h2></div><p class="note" style="margin:-6px 0 12px">Recebendo as pacientes de <b>${esc(S.perfil||'(nenhum perfil escolhido)')}</b>. Pra ver outro, troque o perfil no topo.</p><div class="chips" style="margin-bottom:14px"><button class="cp" id="pcbuscar">Atualizar agora</button><b id="pcst" style="align-self:center"></b></div><div id="pcout"></div>`;
  if(pcDados)pcRender();pcBuscar();
 }
 async function pcBuscar(silencioso){
  const st=m=>{const e=$('#pcst');if(e)e.textContent=m};
+ if(!S.perfil){st('Escolha o perfil no botão do topo.');return}
  if(!silencioso)st('Buscando…');
  try{
-  const t=await (await fetch(NTFY+TOPIC+'/json?poll=1&since=12h',{cache:'no-store'})).text();
+  const t=await (await fetch(NTFY+padCode()+'/json?poll=1&since=12h',{cache:'no-store'})).text();
   const msgs=t.trim().split('\n').filter(Boolean).map(x=>JSON.parse(x)).filter(m=>m.attachment&&m.attachment.url);
   if(!msgs.length){st('Nada enviado pelo celular nas últimas 12 horas.');return}
   const m=msgs[msgs.length-1];if(m.time*1000===pcUlt&&silencioso)return;
   const fr=await fetch(m.attachment.url,{cache:'no-store'});if(!fr.ok){st('O último envio expirou (mais de 3h). No celular, toque em "Mandar agora".');return}
-  let d;try{d=await decifrar(await fr.text(),CHAVE,TOPIC)}catch(e){st('Não consegui abrir o último envio.');return}
+  let d;try{d=await decifrar(await fr.text(),CHAVE,padCode())}catch(e){st('Não consegui abrir o último envio.');return}
   pcUlt=m.time*1000;pcDados=d;pcRender();st('Recebido do celular às '+hhmm(new Date(d.t))+' ✓');
  }catch(e){st('Sem conexão com o servidor. Tente de novo.')}
 }
@@ -719,11 +735,16 @@ function copiar(t,txt,ta){
  try{navigator.clipboard.writeText(txt).then(()=>done('Copiado'),sel)}catch(err){sel()}
 }
 
+document.addEventListener('submit',e=>{if(e.target.id=='perfform'){e.preventDefault();const n=U($('#perfnome').value).replace(/\s+/g,' ').trim();if(!slug(n)){$('#perfnome').focus();return}S.perfis=S.perfis||[];if(!S.perfis.includes(n))S.perfis.push(n);trocaPerfil(n)}});
 document.addEventListener('click',e=>{
+ const pm=$('#perfmenu');if(pm&&!pm.hidden&&!e.target.closest('.perfwrap')){pm.hidden=true}
  const t=e.target.closest('button');if(!t)return;
  if(t.dataset.padnow){save();clearTimeout(padTimer);padEnviar();return}
  if(t.id=='paadd'&&cur()){const p=cur();(p.paL=p.paL||[]).push({dt:ymd(new Date()),h:'',s:'',d:''});save();paExtView(p);const i=$('#pl'+(p.paL.length-1)+'h');if(i)i.focus();return}
  if(t.dataset.padel!=null&&cur()){const p=cur();p.paL.splice(+t.dataset.padel,1);save();paExtView(p);out(p);return}
+ if(t.id=='perfbtn'){const m=$('#perfmenu');perfView();m.hidden=!m.hidden;if(!m.hidden&&!(S.perfis||[]).length)setTimeout(()=>$('#perfnome').focus(),50);return}
+ if(t.dataset.perf!=null){trocaPerfil(t.dataset.perf);return}
+ if(t.dataset.perfdel!=null){const n=t.dataset.perfdel;arm(t,'?',()=>{S.perfis=(S.perfis||[]).filter(x=>x!=n);if(S.perfil==n)S.perfil='';save();perfView();render()});return}
  if(t.dataset.ir){const e=$('#'+t.dataset.ir);if(e){e.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>e.focus(),350)}return}
  if(t.id=='relat'){baixarRelatorio(t);return}
  if(t.id=='pcabrir'){S.view='pc';render();return}
@@ -738,7 +759,7 @@ document.addEventListener('click',e=>{
  else if(t.id=='add'){const n=novo();S.pts.push(n);S.cur=n.id;save();render()}
  else if(t.id=='back'){S.cur=null;limpar();save();render();if(S.padAuto!==false){clearTimeout(padTimer);padEnviar()}}
  else if(t.id=='del')arm(t,'Toque de novo',()=>{S.pts=S.pts.filter(x=>x.id!=S.cur);S.cur=null;save();render()});
- else if(t.id=='wipe')arm(t,S.pts.length&&!(S.relat>Date.now()-36e5)?'Sem relatório baixado. Toque de novo para apagar':'Toque de novo para apagar tudo',()=>{S={pts:[],cur:null,view:'leitos',sel:S.sel,pad:S.pad,padAuto:S.padAuto};clearTimeout(padTimer);save();render();padEnviar(true)});
+ else if(t.id=='wipe')arm(t,S.pts.length&&!(S.relat>Date.now()-36e5)?'Sem relatório baixado. Toque de novo para apagar':'Toque de novo para apagar tudo',()=>{S={pts:[],cur:null,view:'leitos',sel:S.sel,pad:S.pad,padAuto:S.padAuto,perfis:S.perfis,perfil:S.perfil};clearTimeout(padTimer);save();render();padEnviar(true)});
  else if(t.dataset.ck&&p){const k=t.dataset.ck,v=+t.dataset.v,o=p.c[k]||{};p.c[k]=o.s==v?{}:{s:v,t:o.t};save();check(p);out(p);if(v==2&&p.c[k].s==2){const i=$('#ct_'+k);if(i)i.focus()}}
  else if(t.id=='allok'&&p){itens(p).forEach(x=>{if(!cst(p,x.k))p.c[x.k]={s:1}});save();check(p);out(p)}
  else if(t.dataset.copy!=null){const d=$('#out')._docs||[],i=t.dataset.copy,txt=i=='all'?d.map(x=>x[1]).join('\n\n------------------------------\n\n'):d[+i][1];copiar(t,txt,$('#doc'+(i=='all'?0:i)))}
@@ -761,7 +782,7 @@ document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.fin
  if(e.target.id=='padauto'){S.padAuto=e.target.checked;save();if(S.padAuto)padEnviar();else padSt('Automático desligado.')}});
 document.addEventListener('change',e=>{if(e.target.tagName=='SELECT'||e.target.type=='checkbox')onIn(e)});
 setInterval(()=>{if(!cur()&&S.view=='leitos')lista()},60000);
-function start(d){S=d&&d.pts?d:load()||seed();if(!S.pts)S={pts:[],cur:null};S.pts=S.pts.map(x=>{const n=novo(x);if(n.pa&&!n.pas){const m=String(n.pa).match(/(\d{2,3})\D+(\d{2,3})/);if(m){n.pas=m[1];n.pad=m[2]}}if(!Array.isArray(n.paL))n.paL=[];paSync(n);n.q=U(n.q);n.l=U(n.l);return n});if(limpar())save();render()}
+function start(d){S=d&&d.pts?d:load()||seed();if(!S.pts)S={pts:[],cur:null};S.pts=S.pts.map(x=>{const n=novo(x);if(n.pa&&!n.pas){const m=String(n.pa).match(/(\d{2,3})\D+(\d{2,3})/);if(m){n.pas=m[1];n.pad=m[2]}}if(!Array.isArray(n.paL))n.paL=[];paSync(n);n.q=U(n.q);n.l=U(n.l);return n});if(!Array.isArray(S.perfis))S.perfis=[];if(limpar())save();perfView();render()}
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
