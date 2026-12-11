@@ -48,7 +48,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .rxh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:20px 0 8px}
 .rxh b{font-family:-apple-system,system-ui,sans-serif;font-size:18px}
 .rxh span{color:var(--mut);font-size:14px}
-.tabs button{flex:1;border:0;background:transparent;min-height:40px;padding:0 6px;font-size:15px}
+.tabs button{flex:1 1 auto;border:0;background:transparent;min-height:40px;padding:0 8px;font-size:15px;white-space:nowrap}
+@media(max-width:440px){.tabs{gap:2px;padding:3px}.tabs button{padding:0 4px;font-size:13px}}
 .tabs .on{background:var(--card);color:var(--pri);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .lhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
 .lhead h2{font-size:24px}
@@ -131,8 +132,9 @@ a.padbtn{background:transparent;color:var(--pri);margin-bottom:16px}
 <div class="lhead"><h2>Leitos de hoje</h2><span id="cnt"></span></div>
 <div id="cards" class="cards"></div>
 <div class="pad" id="pad"></div>
-<p class="note">Os dados ficam só neste aparelho, nada vai para servidor. Identifique por quarto e leito, nunca pelo nome. Textos do invertexto da obstetrícia HRJL (20/12/2025); confira com a obstetra prescritora.</p>
+<p class="note">Os dados ficam neste aparelho. Só saem dele quando você usa o envio pro computador, e somem do servidor em poucas horas. Identifique por quarto e leito, nunca pelo nome. Textos do invertexto da obstetrícia HRJL (20/12/2025); confira com a obstetra prescritora.</p>
 </section>
+<section id="pcv" hidden></section>
 <section id="presc" hidden><div class="pgrid"><div id="plist"></div><div id="pdoc" class="side"></div></div></section>
 <section id="ed" hidden>
 <div class="edbar"><button id="back">← Leitos</button><h2 id="edt"></h2><button id="del" class="ghost">Apagar leito</button></div>
@@ -565,41 +567,71 @@ function check(p){
 }
 function docsOf(p){const d=[['Evolução',evolucao(p)]];if(altaHoje(p))d.push(['Receita de alta (2 vias)',receita(p)],['Resumo de alta (2 vias)',resumo(p)]);return d}
 const SEP='\n\n------------------------------\n\n';
-const padCode=()=>{if(!/^vgolaercio\d$/.test(S.pad||''))S.pad='vgolaercio'+(1+Math.floor(Math.random()*9));return S.pad};
-const padUrl=()=>'https://dontpad.com/'+padCode();
-const nomeLeito=p=>'Q'+(p.q||'?')+' L'+(p.l||'?');
-function textoTodos(){const L='═'.repeat(64),pts=[...S.pts].sort((a,b)=>(a.q+'.'+a.l).localeCompare(b.q+'.'+b.l,'pt',{numeric:true}));
- return pts.map((p,i)=>L+'\n'+L+'\n   PACIENTE '+(i+1)+' DE '+pts.length+'  ▶  QUARTO '+(p.q||'?')+'  ·  LEITO '+(p.l||'?')+'  ·  '+U(TIPOS[p.tipo].nome).replace(' · ',' - ')+'\n'+L+'\n'+L+'\n\n'+docsOf(p).map(d=>'────────── '+U(d[0])+' ──────────\n\n'+d[1]).join('\n\n\n')).join('\n\n\n\n')+(pts.length?'\n\n\n'+L+'\n   FIM ('+pts.length+(pts.length>1?' PACIENTES':' PACIENTE')+')\n'+L:'')}
+const TOPIC='vgo-laercio-221kj6pte0s2jv',CHAVE='pmit2bytf5dvtgrrli4417fp';
+const padCode=()=>TOPIC;
+const NTFY='https://ntfy.sh/';
+const ordenados=()=>[...S.pts].sort((a,b)=>(a.q+'.'+a.l).localeCompare(b.q+'.'+b.l,'pt',{numeric:true}));
+const pacote=()=>({t:Date.now(),pts:ordenados().map(p=>({n:'QUARTO '+(p.q||'?')+'  ·  LEITO '+(p.l||'?')+'  ·  '+U(TIPOS[p.tipo].nome).replace(' · ',' - '),docs:docsOf(p)}))});
+function textoDe(pts){const L='═'.repeat(64);
+ return pts.map((p,i)=>L+'\n'+L+'\n   PACIENTE '+(i+1)+' DE '+pts.length+'  ▶  '+p.n+'\n'+L+'\n'+L+'\n\n'+p.docs.map(d=>'────────── '+U(d[0])+' ──────────\n\n'+d[1]).join('\n\n\n')).join('\n\n\n\n')+(pts.length?'\n\n\n'+L+'\n   FIM ('+pts.length+(pts.length>1?' PACIENTES':' PACIENTE')+')\n'+L:'')}
+const textoTodos=()=>textoDe(pacote().pts);
+const enc=new TextEncoder(),dec=new TextDecoder();
+async function chave(senha,topic){const base=await crypto.subtle.importKey('raw',enc.encode(senha),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:enc.encode('visita-go:'+topic),iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+const b64=u=>{let x='';for(let i=0;i<u.length;i+=32768)x+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(x)};
+const unb64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+async function cifrar(obj,senha,topic){const k=await chave(senha,topic),iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(obj))));return'VGO1.'+b64(iv)+'.'+b64(ct)}
+async function decifrar(txt,senha,topic){const[h,iv,ct]=txt.trim().split('.');if(h!='VGO1')throw new Error('formato');const k=await chave(senha,topic);return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv)},k,unb64(ct))))}
 let padTimer=null,padUlt=null,padMsg='';
 function padSt(m){padMsg=m;document.querySelectorAll('.padst').forEach(el=>el.textContent=m)}
-const hhmm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
-async function padEnviar(txt,forcar){
- if(!forcar&&txt===padUlt)return;
- const url='https://api.dontpad.com/'+encodeURIComponent(padCode());
- padSt('Enviando pro dontpad…');
- try{await fetch(url,{method:'POST',mode:'no-cors',body:new URLSearchParams({text:txt,lastModified:'0',force:'true'})})}
- catch(e){padSt('Sem internet: envia sozinho quando a conexão voltar.');return}
- padUlt=txt;
- try{const r=await fetch(url+'.body.json?lastModified=0',{cache:'no-store'});const j=await r.json();
-  padSt(j.body===txt?(txt?'Salvo no dontpad às '+hhmm()+' ✓':'Dontpad apagado às '+hhmm()+' ✓'):'O dontpad não aceitou. Use "Abrir dontpad" e cole.')}
- catch(e){padSt((txt?'Enviado às ':'Apagado às ')+hhmm()+'. Confira no computador.')}
+const hhmm=(d=new Date())=>pad(d.getHours())+':'+pad(d.getMinutes());
+async function padEnviar(vazio){
+ const obj=vazio?{t:Date.now(),pts:[]}:pacote(),k=JSON.stringify(obj.pts);
+ if(!vazio&&k===padUlt){padSt('Já está atualizado no computador ✓');return}
+ padSt('Enviando…');
+ try{const body=await cifrar(obj,CHAVE,TOPIC);const r=await fetch(NTFY+padCode(),{method:'PUT',body,headers:{Filename:'visita-go.txt'}});if(!r.ok)throw new Error('erro '+r.status);padUlt=k;padSt((vazio?'Computador limpo às ':'Enviado às ')+hhmm()+' ✓')}
+ catch(e){padSt(navigator.onLine===false?'Sem internet: envia sozinho quando a conexão voltar.':'Não consegui enviar ('+(e.message||e)+'). Toque em "Mandar agora".')}
 }
-function padAgendar(){if(S.padAuto===false||!S.pts||!S.pts.length)return;clearTimeout(padTimer);padTimer=setTimeout(()=>padEnviar(textoTodos()),3000)}
-addEventListener('online',()=>{if(S.padAuto!==false&&S.pts.length)padEnviar(textoTodos(),true)});
-function padView(){$('#pad').innerHTML=`<h3>Passar pro computador</h3><div><code>dontpad.com/${esc(padCode())}</code></div><div class="chips"><button class="cp" data-padnow="1">Mandar agora</button><a class="cp padbtn" style="margin:0" href="${esc(padUrl())}" target="_blank" rel="noopener" data-pad="all">Abrir dontpad</a></div><p><label class="chip" style="display:inline-flex;margin:0 0 6px"><input type="checkbox" id="padauto"${S.padAuto!==false?' checked':''}>Mandar automático</label><br><span class="padst">${esc(padMsg)}</span><br>Com o automático ligado, as evoluções de todos os leitos vão sozinhas pro dontpad poucos segundos depois de cada mudança. No computador, é só abrir o endereço e copiar. "Encerrar plantão" apaga o texto de lá. <button id="padnew" style="min-height:32px;font-size:13px;margin-top:6px">Trocar código</button></p>`}
+function padAgendar(){if(S.padAuto===false||!S.pts||!S.pts.length)return;clearTimeout(padTimer);padTimer=setTimeout(()=>padEnviar(),12000)}
+addEventListener('online',()=>{if(S.padAuto!==false&&S.pts.length)padEnviar()});
+function padView(){$('#pad').innerHTML=`<h3>Passar pro computador</h3><div class="chips" style="grid-column:1/-1"><button class="cp" data-padnow="1">Mandar agora</button><label class="chip"><input type="checkbox" id="padauto"${S.padAuto!==false?' checked':''}>Mandar automático</label><button id="pcabrir">Estou no computador: receber</button></div><p><b class="padst">${esc(padMsg)}</b><br>Com o automático ligado, o celular manda as evoluções sozinho uns segundos depois de cada mudança e ao voltar pra lista. No computador do hospital, abra este mesmo link e toque em "Estou no computador: receber". "Encerrar plantão" limpa o que está lá.</p>`}
+let pcUlt=0,pcDados=null,pcTimer=null;
+function pcView(){
+ $('#pcv').innerHTML=`<div class="edbar"><button data-view="leitos">← Voltar</button><h2>Receber no computador</h2></div><div class="chips" style="margin-bottom:14px"><button class="cp" id="pcbuscar">Atualizar agora</button><b id="pcst" style="align-self:center"></b></div><div id="pcout"></div>`;
+ if(pcDados)pcRender();pcBuscar();
+}
+async function pcBuscar(silencioso){
+ const st=m=>{const e=$('#pcst');if(e)e.textContent=m};
+ if(!silencioso)st('Buscando…');
+ try{
+  const t=await (await fetch(NTFY+TOPIC+'/json?poll=1&since=12h',{cache:'no-store'})).text();
+  const msgs=t.trim().split('\n').filter(Boolean).map(x=>JSON.parse(x)).filter(m=>m.attachment&&m.attachment.url);
+  if(!msgs.length){st('Nada enviado pelo celular nas últimas 12 horas.');return}
+  const m=msgs[msgs.length-1];if(m.time*1000===pcUlt&&silencioso)return;
+  const fr=await fetch(m.attachment.url,{cache:'no-store'});if(!fr.ok){st('O último envio expirou (mais de 3h). No celular, toque em "Mandar agora".');return}
+  let d;try{d=await decifrar(await fr.text(),CHAVE,TOPIC)}catch(e){st('Não consegui abrir o último envio.');return}
+  pcUlt=m.time*1000;pcDados=d;pcRender();st('Recebido do celular às '+hhmm(new Date(d.t))+' ✓');
+ }catch(e){st('Sem conexão com o servidor. Tente de novo.')}
+}
+function pcRender(){
+ const d=pcDados,o=$('#pcout');if(!o)return;
+ if(!d.pts.length){o.innerHTML='<p class="note">O plantão foi encerrado no celular: não há evoluções.</p>';return}
+ o.innerHTML=`<button class="cp allcp" data-pcc="all">Copiar tudo (${d.pts.length} ${d.pts.length>1?'pacientes':'paciente'})</button>`+d.pts.map((p,i)=>`<div class="pane"><h3 style="font-size:24px">${esc(p.n)}</h3>${p.docs.map((x,j)=>`<div class="doc"><div class="dh"><b>${esc(x[0])}</b><button class="cp" data-pcc="${i}-${j}">Copiar</button></div><textarea readonly id="pct${i}-${j}" rows="6"></textarea></div>`).join('')}</div>`).join('');
+ d.pts.forEach((p,i)=>p.docs.forEach((x,j)=>{const ta=$('#pct'+i+'-'+j);ta.value=x[1];ta.style.height='auto';ta.style.height=ta.scrollHeight+4+'px'}));
+}
 function out(p){
  const docs=docsOf(p);
  const ev=$('#out');
- ev.innerHTML=alertas(p).map(a=>`<div class="al ${a[0]}">${esc(a[1])}</div>`).join('')+(docs.length>1?'<button class="cp allcp" data-copy="all">Copiar tudo</button>':'')+`<div class="chips" style="margin-bottom:6px"><button class="cp" data-padnow="1">Mandar pro dontpad</button><a class="cp padbtn" style="margin:0" data-pad="one" href="${esc(padUrl())}" target="_blank" rel="noopener">Abrir dontpad</a></div><p class="note padst" style="margin:0 0 16px">${esc(padMsg)}</p>`+docs.map((d,i)=>`<div class="doc"><div class="dh"><b>${d[0]}</b><button class="cp" data-copy="${i}">Copiar</button></div><textarea readonly id="doc${i}" rows="6"></textarea></div>`).join('');
+ ev.innerHTML=alertas(p).map(a=>`<div class="al ${a[0]}">${esc(a[1])}</div>`).join('')+(docs.length>1?'<button class="cp allcp" data-copy="all">Copiar tudo</button>':'')+`<div class="chips" style="margin-bottom:6px"><button class="cp" data-padnow="1">Mandar pro computador</button></div><p class="note padst" style="margin:0 0 16px">${esc(padMsg)}</p>`+docs.map((d,i)=>`<div class="doc"><div class="dh"><b>${d[0]}</b><button class="cp" data-copy="${i}">Copiar</button></div><textarea readonly id="doc${i}" rows="6"></textarea></div>`).join('');
  docs.forEach((d,i)=>{const t=$('#doc'+i);t.value=d[1];t.style.height='auto';t.style.height=t.scrollHeight+4+'px'});
  ev.insertAdjacentHTML('beforeend',rxHTML(p));
  ev._docs=docs;
 }
 function render(){
- const p=cur(),v=['presc','desc','ped'].includes(S.view)?S.view:'leitos';
- $('#ed').hidden=!p;$('#tabs').hidden=!!p;$('#lista').hidden=!!p||v!='leitos';$('#presc').hidden=!!p||v=='leitos';
+ const p=cur(),v=['presc','desc','ped','pc'].includes(S.view)?S.view:'leitos';
+ $('#ed').hidden=!p;$('#tabs').hidden=!!p||v=='pc';$('#lista').hidden=!!p||v!='leitos';$('#presc').hidden=!!p||v=='leitos'||v=='pc';$('#pcv').hidden=!!p||v!='pc';
+ clearInterval(pcTimer);if(!p&&v=='pc')pcTimer=setInterval(()=>pcBuscar(true),20000);
  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.view==v));
- if(p){form(p);dpoView(p);gpaView(p);check(p);out(p)}else if(v!='leitos')prescView();else lista();
+ if(p){form(p);dpoView(p);gpaView(p);check(p);out(p)}else if(v=='pc')pcView();else if(v!='leitos')prescView();else lista();
  window.scrollTo(0,0);
 }
 function arm(b,msg,fn){if(b.dataset.arm){fn();return}const o=b.textContent;b.dataset.arm=1;b.textContent=msg;setTimeout(()=>{delete b.dataset.arm;b.textContent=o},4000)}
@@ -609,19 +641,20 @@ function copiar(t,txt,ta){
 }
 
 document.addEventListener('click',e=>{
- const a=e.target.closest('a[data-pad]');
- if(a){const p=cur(),txt=a.dataset.pad=='all'?textoTodos():docsOf(p).map(d=>d[1]).join(SEP);save();try{navigator.clipboard.writeText(txt).catch(()=>{})}catch(err){}return}
  const t=e.target.closest('button');if(!t)return;
- if(t.dataset.padnow){save();clearTimeout(padTimer);padEnviar(textoTodos(),true);return}
- if(t.id=='padnew'){arm(t,'Toque de novo para trocar',()=>{const old=S.pad;do{S.pad='';padCode()}while(S.pad==old);save();lista()});return}const p=cur();
+ if(t.dataset.padnow){save();clearTimeout(padTimer);padEnviar();return}
+ if(t.id=='pcabrir'){S.view='pc';render();return}
+ if(t.id=='pcbuscar'){pcUlt=0;pcBuscar();return}
+ if(t.dataset.pcc){const i=t.dataset.pcc;if(i=='all')copiar(t,textoDe(pcDados.pts),$('#pct0-0'));else{const[a,b]=i.split('-');copiar(t,pcDados.pts[a].docs[b][1],$('#pct'+i))}return}
+ const p=cur();
  if(t.dataset.view){S.view=t.dataset.view;save();render()}
  else if(t.dataset.pk){S.sel=S.sel||{};S.sel[S.view]=t.dataset.pk;save();prescView();if(innerWidth<900)$('#pdoc').scrollIntoView({behavior:'smooth',block:'start'})}
  else if(t.dataset.pcopy){copiar(t,P.find(x=>x.k==S.sel[S.view]).x,$('#pdocta'))}
  else if(t.dataset.open){S.cur=t.dataset.open;save();render()}
  else if(t.id=='add'){const n=novo();S.pts.push(n);S.cur=n.id;save();render()}
- else if(t.id=='back'){S.cur=null;save();render()}
+ else if(t.id=='back'){S.cur=null;save();render();if(S.padAuto!==false){clearTimeout(padTimer);padEnviar()}}
  else if(t.id=='del')arm(t,'Toque de novo',()=>{S.pts=S.pts.filter(x=>x.id!=S.cur);S.cur=null;save();render()});
- else if(t.id=='wipe')arm(t,'Toque de novo para apagar tudo',()=>{S={pts:[],cur:null,view:'leitos',sel:S.sel,pad:S.pad,padAuto:S.padAuto};clearTimeout(padTimer);save();render();padEnviar('',true)});
+ else if(t.id=='wipe')arm(t,'Toque de novo para apagar tudo',()=>{S={pts:[],cur:null,view:'leitos',sel:S.sel,pad:S.pad,padAuto:S.padAuto};clearTimeout(padTimer);save();render();padEnviar(true)});
  else if(t.dataset.ck&&p){const k=t.dataset.ck,v=+t.dataset.v,o=p.c[k]||{};p.c[k]=o.s==v?{}:{s:v,t:o.t};save();check(p);out(p);if(v==2&&p.c[k].s==2){const i=$('#ct_'+k);if(i)i.focus()}}
  else if(t.id=='allok'&&p){itens(p).forEach(x=>{if(!cst(p,x.k))p.c[x.k]={s:1}});save();check(p);out(p)}
  else if(t.dataset.copy!=null){const d=$('#out')._docs||[],i=t.dataset.copy,txt=i=='all'?d.map(x=>x[1]).join('\n\n------------------------------\n\n'):d[+i][1];copiar(t,txt,$('#doc'+(i=='all'?0:i)))}
@@ -639,7 +672,7 @@ function onIn(e){
  save();out(p);
 }
 document.addEventListener('input',onIn);
-document.addEventListener('change',e=>{if(e.target.id=='padauto'){S.padAuto=e.target.checked;save();if(S.padAuto)padEnviar(textoTodos(),true);else padSt('Automático desligado.')}});
+document.addEventListener('change',e=>{if(e.target.id=='padauto'){S.padAuto=e.target.checked;save();if(S.padAuto)padEnviar();else padSt('Automático desligado.')}});
 document.addEventListener('change',e=>{if(e.target.tagName=='SELECT'||e.target.type=='checkbox')onIn(e)});
 setInterval(()=>{if(!cur()&&S.view=='leitos')lista()},60000);
 function start(d){S=d&&d.pts?d:load()||seed();if(!S.pts)S={pts:[],cur:null};S.pts=S.pts.map(x=>novo(x));render()}
