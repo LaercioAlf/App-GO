@@ -41,7 +41,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .perfwrap{position:relative}
 .perfmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;width:min(300px,calc(100vw - 32px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .pfrow{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;margin-bottom:6px}
-.pfsel{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pfsel{display:block;width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:6px}
 .pfsel.on{background:var(--soft);border-color:var(--pri);color:var(--pri)}
 .pfadd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:8px}
 .pfadd input{padding:8px 10px}
@@ -644,8 +644,10 @@ const SEP='\n\n------------------------------\n\n';
 const TOPIC='vgo-laercio-221kj6pte0s2jv',CHAVE='pmit2bytf5dvtgrrli4417fp';
 const slug=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const padCode=()=>TOPIC+'-'+slug(S.perfil);
+// Perfis fixos: para adicionar um colega, acrescente o nome nesta lista.
+const PERFIS=['LAÉRCIO'];
 function perfView(){const b=$('#perfbtn'),m=$('#perfmenu');if(!b)return;b.textContent=(S.perfil?'Perfil: '+S.perfil:'Escolher perfil')+' ▾';
- const L=S.perfis||[];m.innerHTML=(L.length?L.map(n=>`<div class="pfrow"><button class="pfsel${n==S.perfil?' on':''}" data-perf="${esc(n)}">${n==S.perfil?'✓ ':''}${esc(n)}</button><button class="pfdel" data-perfdel="${esc(n)}" aria-label="Remover perfil ${esc(n)}">✕</button></div>`).join(''):'<p class="pfvazio">Nenhum perfil neste aparelho.</p>')+`<form id="perfform" class="pfadd"><input id="perfnome" placeholder="Seu nome e sobrenome" autocomplete="off" autocapitalize="characters"><button class="cp" type="submit">Adicionar</button></form><p class="pfvazio">Cada perfil tem o seu canal: o computador só recebe as pacientes do perfil escolhido.</p>`}
+ m.innerHTML=PERFIS.map(n=>`<button class="pfsel${n==S.perfil?' on':''}" data-perf="${esc(n)}">${n==S.perfil?'✓ ':''}${esc(n)}</button>`).join('')+`<p class="pfvazio">Toque no seu nome. O computador só recebe as pacientes do perfil escolhido.</p>`}
 function trocaPerfil(n){S.perfil=n;padUlt=null;pcUlt=0;pcDados=null;pcSel='';save();$('#perfmenu').hidden=true;perfView();render()}
 const NTFY='https://ntfy.sh/';
 const ordenados=()=>[...S.pts].sort((a,b)=>(a.q+'.'+a.l).localeCompare(b.q+'.'+b.l,'pt',{numeric:true}));
@@ -735,16 +737,14 @@ function copiar(t,txt,ta){
  try{navigator.clipboard.writeText(txt).then(()=>done('Copiado'),sel)}catch(err){sel()}
 }
 
-document.addEventListener('submit',e=>{if(e.target.id=='perfform'){e.preventDefault();const n=U($('#perfnome').value).replace(/\s+/g,' ').trim();if(!slug(n)){$('#perfnome').focus();return}S.perfis=S.perfis||[];if(!S.perfis.includes(n))S.perfis.push(n);trocaPerfil(n)}});
 document.addEventListener('click',e=>{
  const pm=$('#perfmenu');if(pm&&!pm.hidden&&!e.target.closest('.perfwrap')){pm.hidden=true}
  const t=e.target.closest('button');if(!t)return;
  if(t.dataset.padnow){save();clearTimeout(padTimer);padEnviar();return}
  if(t.id=='paadd'&&cur()){const p=cur();(p.paL=p.paL||[]).push({dt:ymd(new Date()),h:'',s:'',d:''});save();paExtView(p);const i=$('#pl'+(p.paL.length-1)+'h');if(i)i.focus();return}
  if(t.dataset.padel!=null&&cur()){const p=cur();p.paL.splice(+t.dataset.padel,1);save();paExtView(p);out(p);return}
- if(t.id=='perfbtn'){const m=$('#perfmenu');perfView();m.hidden=!m.hidden;if(!m.hidden&&!(S.perfis||[]).length)setTimeout(()=>$('#perfnome').focus(),50);return}
+ if(t.id=='perfbtn'){const m=$('#perfmenu');perfView();m.hidden=!m.hidden;return}
  if(t.dataset.perf!=null){trocaPerfil(t.dataset.perf);return}
- if(t.dataset.perfdel!=null){const n=t.dataset.perfdel;arm(t,'?',()=>{S.perfis=(S.perfis||[]).filter(x=>x!=n);if(S.perfil==n)S.perfil='';save();perfView();render()});return}
  if(t.dataset.ir){const e=$('#'+t.dataset.ir);if(e){e.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>e.focus(),350)}return}
  if(t.id=='relat'){baixarRelatorio(t);return}
  if(t.id=='pcabrir'){S.view='pc';render();return}
@@ -782,7 +782,7 @@ document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.fin
  if(e.target.id=='padauto'){S.padAuto=e.target.checked;save();if(S.padAuto)padEnviar();else padSt('Automático desligado.')}});
 document.addEventListener('change',e=>{if(e.target.tagName=='SELECT'||e.target.type=='checkbox')onIn(e)});
 setInterval(()=>{if(!cur()&&S.view=='leitos')lista()},60000);
-function start(d){S=d&&d.pts?d:load()||seed();if(!S.pts)S={pts:[],cur:null};S.pts=S.pts.map(x=>{const n=novo(x);if(n.pa&&!n.pas){const m=String(n.pa).match(/(\d{2,3})\D+(\d{2,3})/);if(m){n.pas=m[1];n.pad=m[2]}}if(!Array.isArray(n.paL))n.paL=[];paSync(n);n.q=U(n.q);n.l=U(n.l);return n});if(!Array.isArray(S.perfis))S.perfis=[];if(limpar())save();perfView();render()}
+function start(d){S=d&&d.pts?d:load()||seed();if(!S.pts)S={pts:[],cur:null};S.pts=S.pts.map(x=>{const n=novo(x);if(n.pa&&!n.pas){const m=String(n.pa).match(/(\d{2,3})\D+(\d{2,3})/);if(m){n.pas=m[1];n.pad=m[2]}}if(!Array.isArray(n.paL))n.paL=[];paSync(n);n.q=U(n.q);n.l=U(n.l);return n});{const f=PERFIS.find(n=>slug(n)==slug(S.perfil));S.perfil=f||''}if(limpar())save();perfView();render()}
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
