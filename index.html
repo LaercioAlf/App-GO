@@ -117,6 +117,13 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
 .seg button{min-width:84px;padding:0 10px;font-size:14px}
 .seg .on1{background:var(--ok);border-color:var(--ok);color:var(--on)}
 .seg .on2{background:var(--bad);border-color:var(--bad);color:var(--on)}
+.egtx{grid-column:1/-1;margin:0;font-size:14px;line-height:1.4;text-align:left;font-weight:500;background:var(--card);min-height:0;padding:8px 10px;white-space:pre-wrap}
+.eg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:max(14px,env(safe-area-inset-top,0px)) 12px 12px;overflow-y:auto;overscroll-behavior:contain}
+.egbox{width:min(560px,100%);background:var(--card);color:var(--ink);border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.egbox h3{font-size:18px;margin-bottom:6px}
+.egbox textarea{text-transform:uppercase;font-size:16px;line-height:1.4;resize:vertical}
+.egbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.egbtns .cp{flex:1 1 120px}
 .al{padding:10px 12px;border-radius:10px;margin-bottom:8px;font-size:15px}
 .al.bad{background:var(--badbg);color:var(--bad);font-weight:600}
 .al.warn{background:var(--warnbg);color:var(--warn)}
@@ -305,15 +312,24 @@ function alergTxt(p){const a=U(p.alerg),l=[];if(p.aDip)l.push('DIPIRONA');if(p.a
 function condX(p){const x=U(p.conduta);return x?x.split('\n').filter(Boolean).map(l=>l.startsWith('-')?l:'- '+l).join('\n'):''}
 const labsG=p=>[p.hb?'HB '+String(p.hb).trim():'',...U(p.labs).split('\n')].filter(s=>s.trim()).join('\n');
 
+// Estado geral: padrão ou texto alterado (p.eg) digitado no painel "Alterado".
+const egPadrao=p=>'EM BOM ESTADO GERAL, LUCIDA E ORIENTADA NO TEMPO E ESPACO, ACIANOTICA, ANICTERICA, '+ph(p,'febre')+', NUTRIDA E HIDRATADA';
+const egTxt=p=>{const x=U(p.eg).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').replace(/[\s,.;]+$/,'');return x||egPadrao(p)};
+function egView(p){const el=$('#egv');if(!el)return;const a=!!U(p.eg);
+ el.className='row s'+(a?2:1);el.innerHTML=`<span class="lb">Estado geral</span><span class="seg"><button data-eg="0" class="${a?'':'on1'}">Padrão</button><button data-eg="1" class="${a?'on2':''}">Alterado</button></span>${a?`<button class="egtx" data-eg="1" aria-label="Editar estado geral">${esc(egTxt(p))}</button>`:''}`}
+function egAbrir(p){let m=$('#egm');if(!m){m=document.createElement('div');m.id='egm';m.className='eg';m.hidden=true;document.body.appendChild(m)}
+ m.innerHTML=`<div class="egbox" role="dialog" aria-modal="true" aria-labelledby="egh"><h3 id="egh">Estado geral alterado</h3><p class="note" style="margin:0 0 8px">Edite só o que difere do padrão. Este texto entra no lugar de "Em bom estado geral… nutrida e hidratada" na evolução.</p><textarea id="egta" rows="5" autocapitalize="characters">${esc(U(p.eg)||egPadrao(p))}</textarea><div class="egbtns"><button class="cp" data-egok="1">Salvar</button><button data-egx="1">Cancelar</button><button data-egpad="1">Voltar ao padrão</button></div></div>`;
+ m.hidden=false;const ta=$('#egta');setTimeout(()=>{ta.focus();try{ta.setSelectionRange(ta.value.length,ta.value.length)}catch(x){}},50)}
+function egFechar(){const m=$('#egm');if(m){m.hidden=true;m.innerHTML=''}}
 function corpo(p){
  const g=TIPOS[p.tipo].g,E=k=>ph(p,k),qx=queixas(p);
  let t;
- if(g=='ab')t='PACIENTE ESTAVEL, EM BOM ESTADO GERAL, LUCIDA E ORIENTADA NO TEMPO E ESPACO, ACIANOTICA, ANICTERICA, '+E('febre')+', NUTRIDA E HIDRATADA, ATIVA E COLABORATIVA AO EXAME. INTERNADA EM LEITO DE ENFERMARIA DEVIDO RESTOS OVULARES/ABORTO RETIDO, '+(qx.length?'ATUALMENTE REFERE '+qx.join(' E '):'ATUALMENTE SEM QUEIXAS')+'.';
+ if(g=='ab')t='PACIENTE ESTAVEL, '+egTxt(p)+', ATIVA E COLABORATIVA AO EXAME. INTERNADA EM LEITO DE ENFERMARIA DEVIDO RESTOS OVULARES/ABORTO RETIDO, '+(qx.length?'ATUALMENTE REFERE '+qx.join(' E '):'ATUALMENTE SEM QUEIXAS')+'.';
  else if(g=='pielo'){const ex=EXAME.filter(x=>inG(x,g)&&cst(p,x.k)==2).map(x=>U(p.c[x.k].t||x.a));
   t='PACIENTE SEGUE EM LEITO DE ENFERMARIA CLINICAMENTE E HEMODINAMICAMENTE ESTAVEL, '+(qx.length?'QUEIXANDO-SE DE '+qx.join(', '):'SEM QUEIXAS')+'.'+(ex.length?' AO EXAME: '+ex.join(', ')+'.':'')}
  else{
   const pre={ces1:'PACIENTE SEGUE ESTAVEL EM LEITO DE ENFERMARIA, ',ces2:'PACIENTE ESTAVEL EM LEITO DE ENFERMARIA, ',pn1:'PACIENTE ESTAVEL, ',cur1:'PACIENTE ESTAVEL, '}[p.tipo];
-  const geral=pre+'EM BOM ESTADO GERAL, LUCIDA E ORIENTADA NO TEMPO E ESPACO, ACIANOTICA, ANICTERICA, '+E('febre')+', NUTRIDA E HIDRATADA, ATIVA E COLABORATIVA AO EXAME.';
+  const geral=pre+egTxt(p)+', ATIVA E COLABORATIVA AO EXAME.';
   const Q=qx.length?'REFERE '+qx.join(', '):'SEM QUEIXAS';
   if(g=='cur')t=geral+'\n'+E('loq')+', '+Q+'.';
   else{const m=[E('loq'),E('mama'),E('ut'),E('edema'),Q].join(', ')+'.';t=g=='ces'?geral+' '+m+' '+E('fo'):geral+'\n'+m+'\n'+E('per')}
@@ -633,6 +649,7 @@ function form(p){
  <div class="g4">${['gG:Gesta','gPC:Cesáreas','gPN:Normais','gA:Abortos'].map(x=>{const[k,l]=x.split(':');return`<label>${l}<input type="number" inputmode="numeric" min="0" max="30" data-f="${k}" id="f_${k}" value="${esc(p[k])}"></label>`}).join('')}</div><p class="hint" id="gpav"></p><div class="g2">${fld('comorb','Comorbidades',p)}${fld('alerg','Alergias',p)}</div>
  ${gest}${extra}
  <div class="chips">${chk('aDip','Alérgica a dipirona',p)}${pu&&(g!='pn'||p.rafia)?chk('aAmox','Alérgica a amoxicilina',p):''}${pu?chk('aCef','Alérgica a cefalosporina',p):''}${g=='pn'?chk('rafia','Rafia de laceração',p):''}${g=='ces'||g=='pn'?chk('natimorto','Natimorto',p):''}</div></div>
+ ${g!='pielo'?'<div class="pane" style="padding:10px"><div id="egv" class="row" style="margin:0"></div></div>':''}
  <div class="pane" id="check"></div>
  <div class="pane"><h3>Sinais e conduta</h3><div class="g2"><label>PA (mmHg)<span class="pabox"><input inputmode="numeric" maxlength="3" data-f="pas" id="f_pas" placeholder="120" value="${esc(p.pas)}"><b>x</b><input inputmode="numeric" maxlength="3" data-f="pad" id="f_pad" placeholder="80" value="${esc(p.pad)}"></span></label>${fld('hb','Hb (se tiver)',p)}<div id="paext" class="paext"></div></div>
  ${g=='pielo'?`<div class="g2">${fld('tax','TAX (ex.: 36,7)',p)}${fld('bcf','BCF (opcional)',p)}</div>`:''}
@@ -735,7 +752,7 @@ function render(){
  $('#ed').hidden=!p;$('#tabs').hidden=!!p||v=='pc';$('#lista').hidden=!!p||v!='leitos';$('#presc').hidden=!!p||v=='leitos'||v=='pc';$('#pcv').hidden=!!p||v!='pc';
  clearInterval(pcTimer);if(!p&&v=='pc')pcTimer=setInterval(()=>pcBuscar(true),20000);
  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.view==v));
- if(p){form(p);paExtView(p);dpoView(p);gpaView(p);check(p);out(p)}else if(v=='pc')pcView();else if(v!='leitos')prescView();else lista();
+ if(p){egFechar();form(p);paExtView(p);dpoView(p);gpaView(p);egView(p);check(p);out(p)}else if(v=='pc')pcView();else if(v!='leitos')prescView();else lista();
  window.scrollTo(0,0);
 }
 function arm(b,msg,fn){if(b.dataset.arm){fn();return}const o=b.textContent;b.dataset.arm=1;b.textContent=msg;setTimeout(()=>{delete b.dataset.arm;b.textContent=o},4000)}
@@ -746,6 +763,13 @@ function copiar(t,txt,ta){
 
 document.addEventListener('click',e=>{
  const pm=$('#perfmenu');if(pm&&!pm.hidden&&!e.target.closest('.perfwrap')){pm.hidden=true}
+ if(e.target.id=='egm'){egFechar();return}
+ {const b=e.target.closest('button'),p=cur();if(b&&p){
+  if(b.dataset.eg=='1'){egAbrir(p);return}
+  if(b.dataset.eg=='0'){p.eg='';save();egView(p);out(p);return}
+  if(b.dataset.egok){const v=$('#egta').value,x=U(v).replace(/\s+/g,' ').replace(/[\s,.;]+$/,'');p.eg=x&&x!=egPadrao(p)?v.trim():'';egFechar();save();egView(p);out(p);return}
+  if(b.dataset.egpad){p.eg='';egFechar();save();egView(p);out(p);return}
+  if(b.dataset.egx){egFechar();return}}}
  const t=e.target.closest('button');if(!t)return;
  if(t.dataset.padnow){save();clearTimeout(padTimer);padEnviar();return}
  if(t.id=='paadd'&&cur()){const p=cur();(p.paL=p.paL||[]).push({dt:ymd(new Date()),h:'',s:'',d:''});save();paExtView(p);const i=$('#pl'+(p.paL.length-1)+'h');if(i)i.focus();return}
@@ -776,7 +800,7 @@ document.addEventListener('click',e=>{
 function onIn(e){
  const el=e.target,p=cur();if(!p)return;
  if(el.dataset.f){const f=el.dataset.f;if(f=='pas'||f=='pad'){el.value=el.value.replace(/\D/g,'').slice(0,3);p[f]=el.value;paSync(p);delete p.ex;if(f=='pas'&&el.value.length==3)$('#f_pad').focus();paExtView(p);save();out(p);return}if((f=='q'||f=='l')&&el.value!==el.value.toUpperCase()){const c=el.selectionStart;el.value=el.value.toUpperCase();try{el.setSelectionRange(c,c)}catch(x){}}p[f]=el.type=='checkbox'?el.checked:el.value;delete p.ex;
-  if(f=='tipo'||f=='rafia'){save();form(p);paExtView(p);dpoView(p);gpaView(p);check(p);out(p);return}
+  if(f=='tipo'||f=='rafia'){save();form(p);paExtView(p);dpoView(p);gpaView(p);egView(p);check(p);out(p);return}
   if(f=='data'||f=='hora'){const mud=autoTipo(p);if(mud){$('#f_tipo').value=p.tipo;$('#chipsS').innerHTML=chipsHTML(p)}dpoView(p,mud)}
   if(f[0]=='g'&&f.length<=3)gpaView(p);
   if(f=='q'||f=='l')$('#edt').textContent=rotulo(p);}
@@ -787,6 +811,7 @@ function onIn(e){
  save();out(p);
 }
 document.addEventListener('input',onIn);
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&$('#egm')&&!$('#egm').hidden)egFechar()});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.fin){const[id,k]=e.target.dataset.fin.split(':'),p=S.pts.find(x=>x.id==id);if(p){finK(p)[k]=e.target.checked;save();lista()}return}
  if(e.target.id=='padauto'){S.padAuto=e.target.checked;save();if(S.padAuto)padEnviar();else padSt('Automático desligado.')}});
 document.addEventListener('change',e=>{if(e.target.tagName=='SELECT'||e.target.type=='checkbox')onIn(e)});
