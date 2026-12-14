@@ -69,6 +69,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .card:hover{border-color:var(--pri)}
 .cardbox{border:1px solid var(--line);background:var(--card);border-radius:14px;display:flex;flex-direction:column;min-width:0}
 .cardbox:hover{border-color:var(--pri)}
+.cardbox{position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.cardbox .bed,.cardbox .tp{padding-right:124px}
+.pscard{position:absolute;top:12px;right:12px;z-index:2;width:116px;min-height:52px;padding:6px 10px;border:0;border-radius:12px;background:var(--ok);color:var(--on);font-size:13px;line-height:1.2;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.cardbox.arr{position:relative;z-index:50;transform-origin:center;box-shadow:0 14px 34px rgba(0,0,0,.35);border-color:var(--pri);transition:box-shadow .15s}
+.cardbox.arr *{pointer-events:none}
+body.arrastando{overflow:hidden;touch-action:none}
 .cardbox>.card{border:0;background:transparent;width:100%;min-height:130px;padding-bottom:12px}
 .fin{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 14px}
 .fin label{flex-direction:row;align-items:center;gap:6px;margin:0;padding:6px 10px;border-radius:99px;border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;min-height:36px}
@@ -519,8 +525,8 @@ function passagemAuto(p){
 const PS_NOME='Passagem para o preceptor';
 const passagem=p=>(p.ed&&p.ed[PS_NOME])||passagemAuto(p);
 const passTodos=()=>ordenados().map(passagem).join('\n\n');
-function passAbrir(){const m=sheet(),n=S.pts.length;
- m.innerHTML=`<div class="egbox" role="dialog" aria-modal="true" aria-labelledby="psh"><h3 id="psh">Passagem para o preceptor</h3><p class="note" style="margin:0 0 8px">${n} paciente${n>1?'s':''}, em ordem de quarto e leito.</p><textarea id="psta" readonly rows="14" style="text-transform:none;font:13.5px/1.45 ui-monospace,Menlo,monospace">${esc(passTodos())}</textarea><div class="egbtns"><button class="cp" data-pscp="1">Copiar tudo</button><button data-egx="1">Fechar</button></div></div>`;
+function passAbrir(id){const m=sheet(),n=S.pts.length,p=id&&S.pts.find(x=>x.id==id);
+ m.innerHTML=`<div class="egbox" role="dialog" aria-modal="true" aria-labelledby="psh"><h3 id="psh">Passagem para o preceptor</h3><p class="note" style="margin:0 0 8px">${p?esc(rotulo(p)):n+' paciente'+(n>1?'s':'')+', na ordem da tela de leitos.'}</p><textarea id="psta" readonly rows="14" style="text-transform:none;font:13.5px/1.45 ui-monospace,Menlo,monospace">${esc(p?passagem(p):passTodos())}</textarea><div class="egbtns"><button class="cp" data-pscp="${p?esc(p.id):'1'}">Copiar${p?'':' tudo'}</button><button data-egx="1">Fechar</button></div></div>`;
  m.hidden=false}
 
 const P=[
@@ -692,14 +698,14 @@ function meta(p){
  return[o.usg||o.dum?'IG '+(o.usg||o.dum):'',d>0?'D'+d+' de internação':''].filter(Boolean).join(' · ')||'sem datas';
 }
 function lista(){
- const pts=[...S.pts].sort((a,b)=>(a.q+'.'+a.l).localeCompare(b.q+'.'+b.l,'pt',{numeric:true}));
+ const pts=S.pts;// ordem de criação; segure e arraste para mudar
  $('#passall').hidden=!pts.length;$('#cnt').textContent=pts.length?pts.length+(pts.length>1?' pacientes':' paciente'):'';
  padView();
  $('#cards').innerHTML=pts.map(p=>{
   const it=itens(p),ok=it.filter(x=>cst(p,x.k)).length,alt=it.filter(x=>cst(p,x.k)==2).length,bad=alertas(p).filter(a=>a[0]=='bad').length;
   const tags=[p.ex?'<span class="tag">exemplo</span>':'',alt?`<span class="tag bad">${alt} alterado${alt>1?'s':''}</span>`:'',bad?`<span class="tag warn">${bad} alerta${bad>1?'s':''}</span>`:'',(()=>{const n=faltando(p).length;return n?`<span class="tag warn">${n} faltando</span>`:''})(),altaHoje(p)?'<span class="tag">alta</span>':''].join('');
   const fi=finItens(p),fk=finK(p),nf=fi.filter(x=>fk[x[0]]).length;
-  return`<div class="cardbox"><button class="card" data-open="${esc(p.id)}"><span class="bed">${esc(rotulo(p))}</span><span class="tp">${esc(TIPOS[p.tipo].nome)}</span><span class="meta">${esc(meta(p))} · ${ok}/${it.length} avaliados</span><span class="tags">${tags}</span><span class="bar"><i style="width:${ok/it.length*100}%"></i></span></button><div class="fin">${fi.map(x=>`<label class="${fk[x[0]]?'ok':''}"><input type="checkbox" data-fin="${esc(p.id)}:${x[0]}" id="fin_${esc(p.id)}_${x[0]}"${fk[x[0]]?' checked':''}>${x[1]}</label>`).join('')}${nf==fi.length?'<span class="feito">Tudo pronto ✓</span>':''}</div></div>`}).join('')+'<button class="card add" id="add">+ Novo leito</button>';
+  return`<div class="cardbox" data-pid="${esc(p.id)}"><button class="pscard" data-psone="${esc(p.id)}">Passagem para o preceptor</button><button class="card" data-open="${esc(p.id)}"><span class="bed">${esc(rotulo(p))}</span><span class="tp">${esc(TIPOS[p.tipo].nome)}</span><span class="meta">${esc(meta(p))} · ${ok}/${it.length} avaliados</span><span class="tags">${tags}</span><span class="bar"><i style="width:${ok/it.length*100}%"></i></span></button><div class="fin">${fi.map(x=>`<label class="${fk[x[0]]?'ok':''}"><input type="checkbox" data-fin="${esc(p.id)}:${x[0]}" id="fin_${esc(p.id)}_${x[0]}"${fk[x[0]]?' checked':''}>${x[1]}</label>`).join('')}${nf==fi.length?'<span class="feito">Tudo pronto ✓</span>':''}</div></div>`}).join('')+'<button class="card add" id="add">+ Novo leito</button>';
 }
 const CAT={presc:'Prescrições',desc:'Descrições cirúrgicas',ped:'Pedidos e lembretes'};
 function prescView(){
@@ -787,7 +793,7 @@ function perfView(){const b=$('#perfbtn'),m=$('#perfmenu');if(!b)return;b.textCo
  m.innerHTML=PERFIS.map(n=>`<button class="pfsel${n==S.perfil?' on':''}" data-perf="${esc(n)}">${n==S.perfil?'✓ ':''}${esc(n)}</button>`).join('')+`<p class="pfvazio">Toque no seu nome. O computador só recebe as pacientes do perfil escolhido.</p>`}
 function trocaPerfil(n){S.perfil=n;padUlt=null;pcUlt=0;pcDados=null;pcSel='';save();$('#perfmenu').hidden=true;perfView();render()}
 const NTFY='https://ntfy.sh/',SUG='vgo-sugestoes-8n03ia95il';
-const ordenados=()=>[...S.pts].sort((a,b)=>(a.q+'.'+a.l).localeCompare(b.q+'.'+b.l,'pt',{numeric:true}));
+const ordenados=()=>[...S.pts];// mesma ordem da tela de leitos
 const pacote=()=>({t:Date.now(),pts:ordenados().map(p=>({n:'QUARTO '+(p.q||'?')+'  ·  '+(temLetra(p.l)?U(p.l):'LEITO '+(p.l||'?'))+'  ·  '+U(TIPOS[p.tipo].nome).replace(' · ',' - '),r:rotulo(p),at:atPacote(p),docs:docsOf(p).concat(atPacote(p)?[['Atestado',atTxt(atPacote(p))]]:[]).concat((()=>{const L=rxLista(p).L;return L.length?[['Prescrição do dia',L.map(x=>'- '+x.t).join('\n')]]:[]})()).concat([['Passagem de caso (preceptor)',passagem(p)]])}))});
 function textoDe(pts){const L='═'.repeat(64);
  return pts.map((p,i)=>L+'\n'+L+'\n   PACIENTE '+(i+1)+' DE '+pts.length+'  ▶  '+p.n+'\n'+L+'\n'+L+'\n\n'+p.docs.map(d=>'────────── '+U(d[0])+' ──────────\n\n'+d[1]).join('\n\n\n')).join('\n\n\n\n')+(pts.length?'\n\n\n'+L+'\n   FIM ('+pts.length+(pts.length>1?' PACIENTES':' PACIENTE')+')\n'+L:'')}
@@ -874,6 +880,29 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');const p
  if(b.dataset.prevsave){const n=$('#prevsel').value,t=$('#prevta').value;p.ed=p.ed||{};if(t.trim()&&t!=prevAuto(p,n))p.ed[n]=t;else delete p.ed[n];prevRas=null;save();prevView(p);b.blur()}
  else if(b.dataset.prevdesc){prevRas=null;prevView(p)}
  else if(b.dataset.prevauto){const n=$('#prevsel').value;if(p.ed)delete p.ed[n];prevRas=null;save();prevView(p)}});
+// Segure um leito (0,45 s) para destacá-lo e arraste para cima ou para baixo. Solte para salvar a nova ordem.
+const arr={};
+function arrIni(e,x,y){const box=e.target.closest('.cards .cardbox');if(!box||e.target.closest('.fin'))return;arr.box=box;arr.x0=x;arr.y0=y;arr.moveu=false;arr.on=false;clearTimeout(arr.tm);
+ arr.tm=setTimeout(()=>{arr.on=true;arr.dx=0;arr.dy=0;box.classList.add('arr');box.style.transform='scale(1.03)';document.body.classList.add('arrastando');if(navigator.vibrate)navigator.vibrate(15)},450)}
+function arrMove(e,x,y){if(!arr.box)return;if(!arr.on){if(Math.abs(x-arr.x0)>8||Math.abs(y-arr.y0)>8)clearTimeout(arr.tm),arr.box=null;return}
+ e.preventDefault();arr.moveu=true;const b=arr.box;
+ if(y<70)scrollBy(0,-12);else if(y>innerHeight-70)scrollBy(0,12);
+ b.style.visibility='hidden';const alvo=(document.elementFromPoint(x,y)||document.body).closest('.cards .cardbox');b.style.visibility='';
+ if(alvo&&alvo!=b){const r0=b.getBoundingClientRect(),L=[...b.parentNode.children];alvo[L.indexOf(alvo)>L.indexOf(b)?'after':'before'](b);
+  b.style.transform='none';const r1=b.getBoundingClientRect();arr.x0+=r1.left-r0.left+(r0.width-r1.width)/2;arr.y0+=r1.top-r0.top+(r0.height-r1.height)/2}
+ b.style.transform=`translate(${x-arr.x0}px,${y-arr.y0}px) scale(1.03)`}
+function arrFim(){clearTimeout(arr.tm);const b=arr.box;arr.box=null;if(!b||!arr.on)return;arr.on=false;document.body.classList.remove('arrastando');
+ b.classList.remove('arr');b.style.transform='';const ids=[...document.querySelectorAll('.cards .cardbox')].map(x=>x.dataset.pid);
+ S.pts.sort((a,c)=>ids.indexOf(a.id)-ids.indexOf(c.id));save();setTimeout(()=>{arr.moveu=false},50);lista()}
+document.addEventListener('touchstart',e=>{if(e.touches.length==1)arrIni(e,e.touches[0].clientX,e.touches[0].clientY)},{passive:true});
+document.addEventListener('touchmove',e=>arrMove(e,e.touches[0].clientX,e.touches[0].clientY),{passive:false});
+document.addEventListener('touchend',e=>{if(arr.on)e.preventDefault();arrFim()},{passive:false});
+document.addEventListener('touchcancel',arrFim);
+document.addEventListener('mousedown',e=>{if(e.button==0&&!('ontouchstart' in window))arrIni(e,e.clientX,e.clientY)});
+document.addEventListener('mousemove',e=>{if(!('ontouchstart' in window))arrMove(e,e.clientX,e.clientY)});
+document.addEventListener('mouseup',()=>{if(!('ontouchstart' in window))arrFim()});
+document.addEventListener('contextmenu',e=>{if(e.target.closest('.cards .cardbox'))e.preventDefault()});
+document.addEventListener('click',e=>{if(arr.moveu&&e.target.closest('.cards')){e.preventDefault();e.stopPropagation()}},true);
 function render(){
  // Cesárea: o tipo (1º/2º DPO) acompanha a data do parto, inclusive quando vira o dia.
  if(S.pts.filter(x=>TIPOS[x.tipo]&&autoTipo(x)).length)save();
@@ -913,7 +942,8 @@ document.addEventListener('click',e=>{
   fetch(NTFY+SUG,{method:'POST',body:m+'\n\n— '+(S.perfil||'sem perfil'),headers:{Title:'Sugestao - Prescricao GO',Tags:'bulb'}}).then(r=>{if(!r.ok)throw 0;ta.value='';st.textContent='Enviado, obrigado! ✓'}).catch(()=>{st.textContent='Não enviou. Confira a internet e tente de novo.'}).finally(()=>{t.disabled=false});return}
  if(t.id=='relat'){baixarRelatorio(t);return}
  if(t.id=='passall'){passAbrir();return}
- if(t.dataset.pscp){copiar(t,passTodos(),$('#psta'));return}
+ if(t.dataset.pscp){copiar(t,$('#psta').value,$('#psta'));return}
+ if(t.dataset.psone){if(arr.moveu)return;passAbrir(t.dataset.psone);{const a=$('#psta');a.style.height='auto';a.style.height=Math.min(a.scrollHeight+4,innerHeight*.6)+'px'}return}
  if(t.dataset.egx){egFechar();return}
  if(t.id=='pcabrir'){S.view='pc';render();return}
  if(t.id=='pcbuscar'){pcUlt=0;pcBuscar();return}
