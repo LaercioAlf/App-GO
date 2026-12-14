@@ -146,7 +146,7 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
 .faltam.ok b{margin:0}
 .falta{border:2px solid var(--bad)!important;background:var(--badbg)!important}
 .acw{position:relative}
-.acl{position:absolute;left:0;right:0;top:100%;z-index:30;margin-top:4px;max-height:300px;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px}
+.acl{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;position:absolute;left:0;right:0;top:100%;z-index:30;margin-top:4px;max-height:300px;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px}
 .acl button{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;border:0;border-radius:8px;min-height:44px;padding:8px 10px;font-weight:500;color:var(--ink);background:transparent}
 .acl button b{color:var(--pri);flex:none;min-width:48px}
 .acl button.on,.acl button:hover{background:var(--soft)}
@@ -925,8 +925,10 @@ function acFecha(){document.querySelectorAll('.acl').forEach(b=>{b.hidden=true;b
 function acEscolhe(el,i){const c=(AC[el.dataset.ac]||[])[i];if(!c)return;el.value=cidTxt(c);acFecha();el.dispatchEvent(new Event('input',{bubbles:true}));el.blur()}
 document.addEventListener('focusin',e=>{if(e.target.dataset&&e.target.dataset.ac)acMostra(e.target)});
 document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.ac&&document.activeElement==e.target)acMostra(e.target)});
-document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.ac)setTimeout(()=>{if(document.activeElement!=e.target)acFecha()},150)});
-document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-aci]');if(b){e.preventDefault();acEscolhe(b.closest('.acw').querySelector('input'),+b.dataset.aci)}});
+document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.ac)setTimeout(()=>{if(document.activeElement!=e.target)acFecha()},300)});
+// Escolhe só no toque (click): deslizar o dedo rola a lista sem selecionar. mousedown sem default mantém o foco no campo.
+document.addEventListener('mousedown',e=>{if(e.target.closest('.acl'))e.preventDefault()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-aci]');if(b){acEscolhe(b.closest('.acw').querySelector('input'),+b.dataset.aci)}});
 document.addEventListener('keydown',e=>{const el=e.target;if(!el.dataset||!el.dataset.ac)return;const box=el.parentNode.querySelector('.acl');if(!box||box.hidden)return;const bs=[...box.querySelectorAll('button')];let k=bs.findIndex(b=>b.classList.contains('on'));
  if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();if(k>=0)bs[k].classList.remove('on');k=e.key=='ArrowDown'?Math.min(bs.length-1,k+1):Math.max(0,k-1);if(bs[k]){bs[k].classList.add('on');bs[k].scrollIntoView({block:'nearest'})}}
  else if(e.key=='Enter'&&k>=0){e.preventDefault();acEscolhe(el,+bs[k].dataset.aci)}else if(e.key=='Escape')acFecha()});
