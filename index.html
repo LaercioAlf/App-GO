@@ -169,6 +169,11 @@ label input,label select,label textarea{color:var(--ink)}
 .atest .dts span{font:800 22px/1.2 -apple-system,system-ui,sans-serif;letter-spacing:-.01em;white-space:nowrap}
 .atest .dts i{font-style:normal;font-size:13px;color:var(--mut);font-weight:600;display:block;letter-spacing:0}
 .doc{margin-bottom:16px}
+.prev .dh select{width:auto;max-width:65%;min-height:44px}
+.doc.prev textarea{background:var(--card);border:1px solid var(--line);overflow:hidden}
+.prevbtns{display:flex;gap:8px;margin-top:8px}.prevbtns button{flex:1}
+.prevnote{margin:0 0 8px;font-size:13px}
+.lk{min-height:auto;padding:0;border:0;background:none;color:var(--pri);text-decoration:underline;font-weight:600}
 .doc .dh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
 .doc .dh b{font-family:-apple-system,system-ui,sans-serif;font-size:18px}
 .doc textarea{font:13.5px/1.45 ui-monospace,Menlo,monospace;resize:vertical;background:var(--soft);border-color:transparent;overflow:hidden}
@@ -480,26 +485,39 @@ const atTxt=a=>'ATESTADO: '+a.d+' DIAS ('+U(a.m)+')\n'+(a.cid?'CID: '+U(a.cid)+'
 const atBox=a=>`<div class="atest"><small>Atestado · ${a.d} dias (${esc(a.m)})</small>${a.cid?`<small>CID: ${esc(a.cid)}</small>`:''}${a.ini?`<div class="dts"><span><i>Início</i>${br(a.ini)}</span><span><i>Fim</i>${br(a.fim)}</span></div><small>Conta o dia do início como 1º dia.</small>`:'Sem data de admissão no celular: preencha lá pra calcular as datas.'}</div>`;
 // Passagem de caso para o preceptor: resumo falado, um bloco por paciente.
 const PROC={ces:'CESÁREA',pn:'PARTO NORMAL',cur:'CURETAGEM',ab:'ABORTO RETIDO',pielo:'PIELONEFRITE NA GESTAÇÃO'};
-function passagem(p){
- const T=TIPOS[p.tipo],g=T.g,pu=PU(g),qx=queixas(p),o=ig(p),L=[],b=(r,t)=>{if(t)L.push('- '+r+': '+t)};
+// Roteiro dos preceptores (PASSAR CASO NA GO). Item não avaliado aparece como "NÃO AVALIADO".
+const PS_N={mama:'COLOSTRO PRESENTE (EXPRESSÃO MAMILAR POSITIVA)',ut:'CONTRAÍDO NA ALTURA DA CICATRIZ UMBILICAL',fo:'LIMPA E SECA, SEM SINAIS DE INFECÇÃO OU DEISCÊNCIA',loq:'FISIOLÓGICOS',edema:'SEM EDEMA',cef:'NEGA CEFALEIA, ESCOTOMAS, DIPLOPIA E AMAUROSE',dieta:'COME BEM',diu:'URINA',flat:'FLATOS / EVACUAÇÃO PRESENTES',deamb:'DEAMBULA'};
+function psIt(p,k){const g=TIPOS[p.tipo].g,x=EXAME.concat(PERG).find(e=>e.k==k);if(!x||!inG(x,g))return null;const s=cst(p,k);
+ if(s==1)return PS_N[k]||x.n;if(s==2){const t=U(p.c[k].t||x.a);return k=='cef'&&t=='CEFALEIA'?'CEFALEIA (DESCREVER LOCAL, DURAÇÃO, INTENSIDADE, QUALIDADE: APERTO/PULSÁTIL, ESCOTOMAS, DIPLOPIA, AMAUROSE)':t}return'NÃO AVALIADO'}
+function passagemAuto(p){
+ const T=TIPOS[p.tipo],g=T.g,pu=PU(g),o=ig(p),L=[],b=(r,t)=>{if(t)L.push('- '+r+': '+t)},it=(r,k)=>b(r,psIt(p,k));
  const sit=altaHoje(p)?'ALTA HOJE'+(p.alta17?' ÀS 17H':' (MANHÃ)'):T.alta&&p.semAlta?'SEM ALTA HOJE':'INTERNADA';
- L.push(rotulo(p)+' · '+PROC[g]+(pu&&dpo(p)!==null?' · '+(dpo(p)==0?'POI':dpo(p)+'º DPO'):'')+' · '+sit);
- if(pu){const h=horas(p);b(g=='cur'?'Curetagem':'Parto',br(p.data)+(p.hora?' às '+p.hora:'')+(h!==null&&h>=0?' ('+h+'h)':'')+(g=='ces'&&U(p.ind)?' · indicação: '+U(p.ind):'')+(p.natimorto?' · NATIMORTO':'')+(g=='pn'&&p.rafia?' · rafia de laceração':''))}
- else{const d=p.data?dDiff(p.data,ymd(new Date()))+1:0;b('Internação',(p.data?br(p.data):'sem data')+(d>0?' (D'+d+')':'')+(o.dum||o.usg?' · IG '+[o.dum?o.dum+' DUM':'',o.usg?o.usg+' 1º USG':''].filter(Boolean).join(' / '):''))}
- b('Dados',gpaTxt(p)+' · TS '+(g=='ces'||g=='pn'?'mãe ':'')+(U(p.ts)||'?')+(g=='ces'||g=='pn'?' / bebê '+(U(p.tsRN)||'?'):'')+' · VDRL '+(U(p.vdrl)||'NR')+' · HIV '+(U(p.hiv)||'NR'));
- b('Comorbidades',(U(p.comorb)||'NEGA')+' · Alergias: '+alergTxt(p));
+ L.push(rotulo(p)+' · '+sit);
+ const d=dpo(p),dt=d===null?'':d<0?'DATA NO FUTURO?':d==0?'POI':d+'º DPO';
+ if(pu)b('Dia',(dt?dt+' DE ':'')+(g=='cur'?'CURETAGEM':PROC[g])+(p.data?' ('+br(p.data)+')':''));
+ else{const di=p.data?dDiff(p.data,ymd(new Date()))+1:0;b('Dia',PROC[g]+' · INTERNAÇÃO '+(p.data?br(p.data):'SEM DATA')+(di>0?' (D'+di+')':'')+(o.dum||o.usg?' · IG '+[o.dum?o.dum+' DUM':'',o.usg?o.usg+' 1º USG':''].filter(Boolean).join(' / '):''))}
+ if(g=='ces')b('Indicação',U(p.ind)||'NÃO PREENCHIDA');
+ if(pu){const h=horas(p);b(g=='cur'?'Data e hora da curetagem':'Data e hora do parto',(p.data?br(p.data):'SEM DATA')+(p.hora?' ÀS '+p.hora:'')+(h!==null&&h>=0?' ('+h+'H)':'')+(p.natimorto?' · NATIMORTO':'')+(g=='pn'&&p.rafia?' · RAFIA DE LACERAÇÃO':''))}
+ b('Tipagem sanguínea',g=='ces'||g=='pn'?'MÃE '+(U(p.ts)||'?')+' / BEBÊ '+(U(p.tsRN)||'?'):(U(p.ts)||'?'));
+ b('Sorologias','VDRL '+(U(p.vdrl)||'NR')+' · HIV '+(U(p.hiv)||'NR'));
+ b('GPCA',gpaTxt(p));
+ b('Comorbidades',U(p.comorb)||'NEGA');
+ b('Alergias',alergTxt(p));
  if(g=='ab')b('HDA',U(p.hda)||'FALTA COPIAR DA FICHA DO ATENDIMENTO INICIAL');
- if(g=='pielo')b('Em uso',[U(p.atb)?U(p.atb)+(atbDia(p)>0?' D'+atbDia(p):''):'',U(p.emuso)].filter(Boolean).join(' // ')||'—');
- b('Hoje',qx.length?'refere '+qx.join(', '):'sem queixas');
- const exA=EXAME.filter(x=>inG(x,g)&&cst(p,x.k)==2).map(x=>U(p.c[x.k].t||x.a));if(U(p.eg))exA.unshift(egTxt(p));
- b('Exame',exA.length?exA.join(', '):'sem alterações');
- const pend=itens(p).filter(x=>!cst(p,x.k));if(pend.length)b('Falta avaliar',pend.map(x=>x.l.toLowerCase()).join(', '));
- b('Sinais','PA '+paTxt(p)+(paHist(p)?' (outras: '+paHist(p).replace('\nOUTRAS AFERICOES DE PA: ','')+')':'')+(U(p.tax)?' · TAX '+U(p.tax):'')+(U(p.bcf)?' · BCF '+U(p.bcf):'')+(p.hb?' · Hb '+String(p.hb).trim():''));
+ it('Colostro','mama');it('Útero','ut');it('Cicatriz de cesárea','fo');it('Períneo','per');it('Lóquios','loq');it('Edema de membros','edema');it('Toque vaginal','tv');
+ b('PA',paTxt(p)+' MMHG'+(paAlta(p.pas,p.pad)?' (ALTERADA)':'')+(paHist(p)?' · OUTRAS: '+paHist(p).replace('\nOUTRAS AFERICOES DE PA: ',''):''));
+ it('Cefaleia','cef');
+ if(pu){const q=[['Come','dieta'],['Urina','diu'],['Evacua / flatos','flat'],['Deambula','deamb']].map(([r,k])=>{const v=psIt(p,k);return !v?'':v==PS_N[k]?v:r+': '+v}).filter(Boolean);if(q.length)b('Come, urina, evacua, deambula',q.join(' · '))}
+ const atb=U(p.atb);b('Situações especiais',atb?'EM USO DE ATB: '+atb+(atbDia(p)>0?' (D'+atbDia(p)+')':' (INFORMAR HÁ QUANTOS DIAS)'):'');
+ if(g=='pielo'&&U(p.emuso))b('Em uso',U(p.emuso));
+ const outros=[U(p.eg)?egTxt(p):'',...PERG.filter(x=>inG(x,g)&&!['cef','dieta','diu','flat','deamb'].includes(x.k)&&cst(p,x.k)==2).map(x=>U(p.c[x.k].t||x.a)),...EXAME.filter(x=>inG(x,g)&&['febre','gio','du'].includes(x.k)&&cst(p,x.k)==2).map(x=>U(p.c[x.k].t||x.a)),U(p.outros)].filter(Boolean);
+ if(outros.length)b('Outros achados',outros.join(', '));
  b('Exames',[usTxt(p),...U(p.labs).split('\n')].filter(x=>x.trim()).join(' | '));
  b('Conduta',conduta(p).split('\n').map(x=>x.replace(/^-\s*/,'').trim()).filter(Boolean).join('; '));
  const al=alertas(p).filter(a=>a[0]!='info'&&!/^Falta avaliar/.test(a[1])).map(a=>a[1]);if(al.length)L.push('- Atenção: '+al.join(' '));
- const ft=faltando(p);if(ft.length)b('Falta preencher',ft.map(x=>x.l).join(', '));
  return L.join('\n')}
+const PS_NOME='Passagem para o preceptor';
+const passagem=p=>(p.ed&&p.ed[PS_NOME])||passagemAuto(p);
 const passTodos=()=>ordenados().map(passagem).join('\n\n');
 function passAbrir(){const m=sheet(),n=S.pts.length;
  m.innerHTML=`<div class="egbox" role="dialog" aria-modal="true" aria-labelledby="psh"><h3 id="psh">Passagem para o preceptor</h3><p class="note" style="margin:0 0 8px">${n} paciente${n>1?'s':''}, em ordem de quarto e leito.</p><textarea id="psta" readonly rows="14" style="text-transform:none;font:13.5px/1.45 ui-monospace,Menlo,monospace">${esc(passTodos())}</textarea><div class="egbtns"><button class="cp" data-pscp="1">Copiar tudo</button><button data-egx="1">Fechar</button></div></div>`;
@@ -734,7 +752,7 @@ function form(p){
  const datas=pu?`<div class="g2">${dat('data','Data '+(g=='cur'?'da curetagem':'do parto'),p)}<label>Hora<input type="time" data-f="hora" id="f_hora" value="${esc(p.hora)}"></label></div><div class="dpo" id="dpov"></div><div class="g2" style="margin-top:10px">${dat('adm','Data da admissão',p)}${g!='pielo'?fld('atDias','Dias de atestado',p).replace('<input','<input inputmode="numeric" placeholder="'+((atestado(p)||{}).d||'')+' (padrão)"'):''}</div>${atCid}`:`<div class="g2">${dat('data','Data da admissão',p)}${g!='pielo'?fld('atDias','Dias de atestado',p).replace('<input','<input inputmode="numeric" placeholder="'+((atestado(p)||{}).d||'')+' (padrão)"'):''}</div>`;
  const chipsS=chipsHTML(p);const _u=[T.alta?chk('semAlta','Sem alta hoje',p):'',pu?chk('anemia','Anemia: Noripurum EV',p):'',g=='ab'?chk('curta','Evolução curta (aguardando dilatação)',p):''].join('');
  const gest=pu?'':`<div class="g3">${dat('dum','DUM',p)}${dat('usgData','Data do 1º USG',p)}${fld('usgIg','IG no 1º USG (ex.: 7S6D)',p)}</div>`;
- const extra=g=='ab'?'<div class="al warn" style="margin-top:6px">Lembrete: copie a HDA do atendimento inicial (ficha da porta) aqui. Ela entra na evolução.</div>'+txa('hda','HDA do atendimento inicial (copiar da ficha)',p,3):g=='pielo'?`<div class="g2">${fld('atb','Antibiótico (ex.: CEFTRIAXONA 2G/D)',p)}${dat('atbIni','Início do antibiótico',p)}</div>${fld('emuso','Outras medicações em uso',p)}`:'';
+ const extra=g=='ab'?'<div class="al warn" style="margin-top:6px">Lembrete: copie a HDA do atendimento inicial (ficha da porta) aqui. Ela entra na evolução.</div>'+txa('hda','HDA do atendimento inicial (copiar da ficha)',p,3):g=='pielo'?`<div class="g2">${fld('atb','Antibiótico (ex.: CEFTRIAXONA 2G/D)',p)}${dat('atbIni','Início do antibiótico',p)}</div>${fld('emuso','Outras medicações em uso',p)}`:pu?`<div class="g2">${fld('atb','Antibiótico em uso (se tiver)',p)}${dat('atbIni','Início do antibiótico',p)}</div>`:'';
  $('#form').innerHTML=`<div class="pane"><h3>Leito</h3><div class="g3">${fld('q','Quarto',p).replace('<input','<input autocapitalize="characters"')}${fld('l','Leito',p).replace('<input','<input autocapitalize="characters"')}<label class="w2">Tipo<select data-f="tipo" id="f_tipo">${Object.entries(TIPOS).map(([k,t])=>`<option value="${k}"${k==p.tipo?' selected':''}>${t.nome}</option>`).join('')}</select></label></div>${datas}</div>
  <div class="pane"><h3>Dados do prontuário</h3>${g=='ces'?acFld('ind','Indicação da cesárea',p,'Toque para escolher ou digite (nome ou CID)'):''}
  <div class="g3 g3fix">${tsSel('ts',g=='ces'||g=='pn'?'TS mãe':'TS',p)}${fld('vdrl','VDRL',p)}${fld('hiv','HIV',p)}</div>${g=='ces'||g=='pn'?`<div class="g3 g3fix">${tsSel('tsRN','TS bebê',p)}<p class="hint w2" style="grid-column:2/-1;margin:22px 0 10px">Mãe Rh negativo e bebê Rh positivo: imunoglobulina anti-D até 72h.</p></div>`:''}
@@ -756,7 +774,9 @@ function check(p){
  const row=x=>{const v=p.c[x.k]||{},s=v.s||0;return`<div class="row s${s}"><span class="lb">${x.l}</span><span class="seg"><button data-ck="${x.k}" data-v="1" class="${s==1?'on1':''}">Normal</button><button data-ck="${x.k}" data-v="2" class="${s==2?'on2':''}">Alterado</button></span>${s==2?`<input class="alt" data-ct="${x.k}" id="ct_${x.k}" value="${esc(v.t||x.a)}">`:''}</div>`};
  $('#check').innerHTML=`<h3>Checklist à beira do leito<button id="allok">Restantes normais</button></h3><p class="sub">Perguntar</p>${PERG.filter(x=>inG(x,g)).map(row).join('')}<p class="sub">Examinar</p>${EXAME.filter(x=>inG(x,g)).map(row).join('')}`;
 }
-function docsOf(p){const d=[['Evolução',evolucao(p)]];if(altaHoje(p))d.push(['Receita de alta (2 vias)',receita(p)],['Resumo de alta (2 vias)',resumo(p)]);return d}
+function docsAuto(p){const d=[['Evolução',evolucao(p)]];if(altaHoje(p))d.push(['Receita de alta (2 vias)',receita(p)],['Resumo de alta (2 vias)',resumo(p)]);return d}
+// Documento editado à mão na prévia (p.ed[nome]) substitui o automático, inclusive no que vai pro computador.
+function docsOf(p){return docsAuto(p).map(([n,t])=>[n,(p.ed&&p.ed[n])||t])}
 const SEP='\n\n------------------------------\n\n';
 const TOPIC='vgo-laercio-221kj6pte0s2jv',CHAVE='pmit2bytf5dvtgrrli4417fp';
 const slug=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -835,11 +855,25 @@ function out(p){
  const FT=faltando(p);
  const ftH=FT.length?`<div class="faltam"><b>Falta preencher ${FT.length} ${FT.length>1?'itens':'item'} da evolução</b><div>${FT.map(x=>`<button data-ir="${x.id}">${esc(x.l)}</button>`).join('')}</div></div>`:'<div class="faltam ok"><b>Todos os dados da evolução preenchidos ✓</b></div>';
  const atH=!at?'':at.ini?`<div class="atest"><small>Atestado · ${at.d} dias (${esc(at.m)})</small>${at.cid?`<small>CID: ${esc(at.cid)}</small>`:''}<div class="dts"><span><i>Início</i>${br(at.ini)}</span><span><i>Fim</i>${br(at.fim)}</span></div><small>${at.semAdm?'Sem data de admissão: usando a data '+(TIPOS[p.tipo].g=='cur'?'da curetagem':'do parto')+'. ':''}Conta o dia do início como 1º dia.</small></div>`:`<div class="atest"><small>Atestado · ${at.d} dias (${esc(at.m)})</small>${at.cid?`<small>CID: ${esc(at.cid)}</small>`:''}Preencha a data da admissão pra calcular as datas.</div>`;
- ev.innerHTML=ftH+atH+alertas(p).map(a=>`<div class="al ${a[0]}">${esc(a[1])}</div>`).join('')+(docs.length>1?'<button class="cp allcp" data-copy="all">Copiar tudo</button>':'')+`<div class="chips" style="margin-bottom:6px"><button class="cp" data-padnow="1">Mandar pro computador</button></div><p class="note padst" style="margin:0 0 16px">${esc(padMsg)}</p>`+docs.map((d,i)=>`<div class="doc"><div class="dh"><b>${d[0]}</b><button class="cp" data-copy="${i}">Copiar</button></div><textarea readonly id="doc${i}" rows="6"></textarea></div>`).join('');
- docs.forEach((d,i)=>{const t=$('#doc'+i);t.value=d[1];t.style.height='auto';t.style.height=t.scrollHeight+4+'px'});
- ev.insertAdjacentHTML('beforeend',rxHTML(p)+`<div class="doc" style="margin-top:20px"><div class="dh"><b>Passagem para o preceptor</b><button class="cp" data-copy="ps">Copiar</button></div><textarea readonly id="docps" rows="6"></textarea></div>`);{const t=$('#docps');t.value=passagem(p);t.style.height='auto';t.style.height=t.scrollHeight+4+'px'}marcarFaltas(p);
+ ev.innerHTML=ftH+atH+alertas(p).map(a=>`<div class="al ${a[0]}">${esc(a[1])}</div>`).join('')+`<div class="chips" style="margin-bottom:6px"><button class="cp" data-padnow="1">Mandar pro computador</button></div><p class="note padst" style="margin:0 0 16px">${esc(padMsg)}</p>`+'<div id="prevw"></div>';
+ ev.insertAdjacentHTML('beforeend',rxHTML(p));prevView(p);marcarFaltas(p);
  ev._docs=docs;
 }
+// Prévia: no celular só se vê e edita; copiar fica no computador.
+let prevRas=null;// rascunho não salvo {id,n,t}
+const prevOpts=p=>docsAuto(p).map(d=>d[0]).concat([PS_NOME]);
+const prevAuto=(p,n)=>n==PS_NOME?passagemAuto(p):(docsAuto(p).find(d=>d[0]==n)||[])[1]||'';
+function prevView(p){const w=$('#prevw');if(!w)return;const L=prevOpts(p);let n=S.prevSel;if(!L.includes(n))n=L[0];
+ const ed=p.ed&&p.ed[n],ras=prevRas&&prevRas.id==p.id&&prevRas.n==n?prevRas.t:null,txt=ras!=null?ras:ed||prevAuto(p,n);
+ w.innerHTML=`<div class="doc prev"><div class="dh"><b>Prévia</b><select id="prevsel" aria-label="Documento da prévia">${L.map(x=>`<option${x==n?' selected':''}>${esc(x)}</option>`).join('')}</select></div>${ed?`<p class="note prevnote">Editado à mão: mudanças no formulário não entram mais neste documento. <button class="lk" data-prevauto="1">Voltar ao automático</button></p>`:''}<textarea id="prevta" rows="8" spellcheck="false"></textarea><div class="prevbtns"${ras!=null?'':' hidden'}><button class="cp" data-prevsave="1">Salvar</button><button data-prevdesc="1">Descartar</button></div></div>`;
+ const t=$('#prevta');t.value=txt;prevAltura(t)}
+const prevAltura=t=>{t.style.height='auto';t.style.height=t.scrollHeight+4+'px'};
+document.addEventListener('input',e=>{if(e.target.id!='prevta')return;const p=cur();if(!p)return;prevRas={id:p.id,n:$('#prevsel').value,t:e.target.value};$('.prevbtns').hidden=false;prevAltura(e.target)});
+document.addEventListener('change',e=>{if(e.target.id!='prevsel')return;const p=cur();if(!p)return;S.prevSel=e.target.value;prevRas=null;save();prevView(p)});
+document.addEventListener('click',e=>{const b=e.target.closest('button');const p=cur();if(!b||!p)return;
+ if(b.dataset.prevsave){const n=$('#prevsel').value,t=$('#prevta').value;p.ed=p.ed||{};if(t.trim()&&t!=prevAuto(p,n))p.ed[n]=t;else delete p.ed[n];prevRas=null;save();prevView(p);b.blur()}
+ else if(b.dataset.prevdesc){prevRas=null;prevView(p)}
+ else if(b.dataset.prevauto){const n=$('#prevsel').value;if(p.ed)delete p.ed[n];prevRas=null;save();prevView(p)}});
 function render(){
  // Cesárea: o tipo (1º/2º DPO) acompanha a data do parto, inclusive quando vira o dia.
  if(S.pts.filter(x=>TIPOS[x.tipo]&&autoTipo(x)).length)save();
