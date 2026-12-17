@@ -804,23 +804,6 @@ const b64=u=>{let x='';for(let i=0;i<u.length;i+=32768)x+=String.fromCharCode.ap
 const unb64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
 async function cifrar(obj,senha,topic){const k=await chave(senha,topic),iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(obj))));return'VGO1.'+b64(iv)+'.'+b64(ct)}
 async function decifrar(txt,senha,topic){const[h,iv,ct]=txt.trim().split('.');if(h!='VGO1')throw new Error('formato');const k=await chave(senha,topic);return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv)},k,unb64(ct))))}
-// Envio pro computador: o ntfy.sh parou de aceitar envios de sites (dez/2026).
-// Agora guarda o pacote cifrado num serviço gratuito de JSON; o PC lê pelo código mostrado no celular.
-// Código = letra do serviço + id. S.relay={c:código} fica salvo no celular; S.pcCode no PC.
-const RELAYS={
- x:{novo:async v=>{const r=await fetch('https://json.extendsclass.com/bin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({v})});if(!r.ok)throw new Error('erro '+r.status);const j=await r.json();if(!j.id)throw new Error('sem id');return j.id},
-  put:(id,v)=>fetch('https://json.extendsclass.com/bin/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({v})}),
-  get:id=>fetch('https://json.extendsclass.com/bin/'+id,{cache:'no-store'})},
- j:{novo:async v=>{const r=await fetch('https://jsonblob.com/api/jsonBlob',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({v})});if(!r.ok)throw new Error('erro '+r.status);const l=r.headers.get('Location')||r.headers.get('X-Jsonblob-Id')||r.headers.get('x-jsonblob')||'';const id=l.split('/').pop();if(!id)throw new Error('sem id');return id},
-  put:(id,v)=>fetch('https://jsonblob.com/api/jsonBlob/'+id,{method:'PUT',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({v})}),
-  get:id=>fetch('https://jsonblob.com/api/jsonBlob/'+id,{cache:'no-store',headers:{Accept:'application/json'}})}
-};
-async function relayEnviar(v){
- const c=S.relay&&S.relay.c,k=c&&c[0],id=c&&c.slice(2);
- if(c&&RELAYS[k]){try{const r=await RELAYS[k].put(id,v);if(r.ok)return c}catch(e){}}
- let err;for(const k of Object.keys(RELAYS)){try{const id=await RELAYS[k].novo(v);S.relay={c:k+'-'+id};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}return S.relay.c}catch(e){err=e}}
- throw err||new Error('sem serviço')
-}
 let padTimer=null,padUlt=null,padMsg='',padPausa=0;
 function padSt(m){padMsg=m;document.querySelectorAll('.padst').forEach(el=>el.textContent=m)}
 const hhmm=(d=new Date())=>pad(d.getHours())+':'+pad(d.getMinutes());
@@ -829,8 +812,8 @@ async function padEnviar(vazio){
  const obj=vazio?{t:Date.now(),pts:[]}:pacote(),k=JSON.stringify(obj.pts);
  if(!vazio&&k===padUlt){padSt('Já está atualizado no computador ✓');return}
  padSt('Enviando…');
- try{const body=await cifrar(obj,CHAVE,padCode());const c=await relayEnviar(body);padPausa=0;padUlt=k;padSt((vazio?'Computador limpo às ':'Enviado às ')+hhmm()+' ✓ · código do PC: '+c.toUpperCase());padView&&document.querySelectorAll('.padcod').forEach(e=>e.textContent=c.toUpperCase())}
- catch(e){padSt(navigator.onLine===false?'Sem internet: envia sozinho quando a conexão voltar. Enquanto isso use "Baixar relatório" ou "Copiar tudo".':(e instanceof TypeError?'A rede não deixou chegar no servidor: tente o 4G e toque em "Mandar agora". Ou use':'Não consegui enviar ('+(e.message||e)+'). Use')+' "Baixar relatório" ou "Copiar tudo" e mande pra você (AirDrop, WhatsApp, e-mail).')}
+ try{const body=await cifrar(obj,CHAVE,padCode());const r=await fetch(NTFY+padCode(),{method:'PUT',body,headers:{Filename:'visita-go.txt'}});if(!r.ok){if(r.status==429)padPausa=Date.now()+5*6e4;throw new Error('erro '+r.status+(r.status==429?': servidor limitou os envios':''))}padPausa=0;padUlt=k;padSt((vazio?'Computador limpo às ':'Enviado às ')+hhmm()+' ✓')}
+ catch(e){padSt(navigator.onLine===false?'Sem internet: envia sozinho quando a conexão voltar. Enquanto isso use "Baixar relatório" ou "Copiar tudo".':'Não consegui enviar ('+(e.message||e)+'). Use "Baixar relatório" ou "Copiar tudo" e mande pra você (AirDrop, WhatsApp, e-mail).')}
 }
 function padAgendar(){if(S.padAuto===false||!S.pts||!S.pts.length||Date.now()<padPausa)return;clearTimeout(padTimer);padTimer=setTimeout(()=>padEnviar(),12000)}
 addEventListener('online',()=>{if(S.padAuto!==false&&S.pts.length)padEnviar()});
@@ -851,24 +834,24 @@ function copiarTudo(b){
  const alt=()=>{const ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,txt.length);let r=false;try{r=document.execCommand('copy')}catch(e){}ta.remove();if(r)ok();else{b.textContent='Não copiou: use Baixar relatório';setTimeout(()=>b.textContent='Copiar tudo (texto)',2500)}};
  try{navigator.clipboard.writeText(txt).then(ok,alt)}catch(e){alt()}
 }
-function padView(){$('#pad').innerHTML=`<h3>Passar pro computador</h3><div class="chips" style="grid-column:1/-1"><button class="cp" data-padnow="1">Mandar agora</button><label class="chip"><input type="checkbox" id="padauto"${S.padAuto!==false?' checked':''}>Mandar automático</label><button id="pcabrir">Estou no computador: receber</button><button id="relat">Baixar relatório</button><button id="cptudo">Copiar tudo (texto)</button></div><p><b class="padst">${esc(padMsg)}</b><br>Código pra digitar no computador: <b class="padcod" style="font-size:1.2em;text-transform:none">${S.relay&&S.relay.c?esc(S.relay.c.toUpperCase()):'aparece depois do 1º envio'}</b><br>Com o automático ligado, o celular manda as evoluções sozinho uns segundos depois de cada mudança e ao voltar pra lista. No computador do hospital, abra este mesmo link, toque em "Estou no computador: receber" e digite o código (só na primeira vez). "Encerrar plantão" limpa o que está lá.</p>`}
+function padView(){$('#pad').innerHTML=`<h3>Passar pro computador</h3><div class="chips" style="grid-column:1/-1"><button class="cp" data-padnow="1">Mandar agora</button><label class="chip"><input type="checkbox" id="padauto"${S.padAuto!==false?' checked':''}>Mandar automático</label><button id="pcabrir">Estou no computador: receber</button><button id="relat">Baixar relatório</button><button id="cptudo">Copiar tudo (texto)</button></div><p><b class="padst">${esc(padMsg)}</b><br>Com o automático ligado, o celular manda as evoluções sozinho uns segundos depois de cada mudança e ao voltar pra lista. No computador do hospital, abra este mesmo link e toque em "Estou no computador: receber". "Encerrar plantão" limpa o que está lá.</p>`}
 let pcUlt=0,pcDados=null,pcTimer=null,pcSel='';
 function pcView(){
- $('#pcv').innerHTML=`<div class="edbar"><button data-view="leitos">← Voltar</button><h2>Receber no computador</h2></div><p class="note" style="margin:-6px 0 12px">Digite o código que aparece no celular em "Passar pro computador" (só na primeira vez; fica salvo neste computador).</p><div class="chips" style="margin-bottom:14px"><input id="pccod" placeholder="Código do celular (ex.: X-ABC123)" value="${esc((S.pcCode||'').toUpperCase())}" style="text-transform:uppercase;min-width:240px" autocomplete="off"><button class="cp" id="pcbuscar">Receber / atualizar</button><b id="pcst" style="align-self:center"></b></div><div id="pcout"></div>`;
+ $('#pcv').innerHTML=`<div class="edbar"><button data-view="leitos">← Voltar</button><h2>Receber no computador</h2></div><p class="note" style="margin:-6px 0 12px">Recebendo as pacientes de <b>${esc(S.perfil||'(nenhum perfil escolhido)')}</b>. Pra ver outro, troque o perfil no topo.</p><div class="chips" style="margin-bottom:14px"><button class="cp" id="pcbuscar">Atualizar agora</button><b id="pcst" style="align-self:center"></b></div><div id="pcout"></div>`;
  if(pcDados)pcRender();pcBuscar();
 }
 async function pcBuscar(silencioso){
  const st=m=>{const e=$('#pcst');if(e)e.textContent=m};
- const inp=$('#pccod');if(inp&&!silencioso){const v=inp.value.trim().toLowerCase().replace(/\s+/g,'');if(v!=(S.pcCode||'')){S.pcCode=v;pcUlt=0;pcDados=null;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}}
- const c=S.pcCode||'',k=c[0],id=c.slice(2);
- if(!c||!RELAYS[k]||c[1]!='-'||!id){st('Digite o código do celular e toque em Receber.');return}
+ if(!S.perfil){st('Escolha o perfil no botão do topo.');return}
  if(!silencioso)st('Buscando…');
  try{
-  const r=await RELAYS[k].get(id);if(r.status==404){st('Código não encontrado. Confira no celular (ele pode ter mudado).');return}if(!r.ok){st('Servidor respondeu erro '+r.status+'. Tente de novo.');return}
-  const j=await r.json();
-  let d;try{d=await decifrar(j.v,CHAVE,padCode())}catch(e){st('Não consegui abrir o envio (o perfil do topo é o mesmo do celular?).');return}
-  if(d.t===pcUlt&&silencioso)return;
-  pcUlt=d.t;pcDados=d;pcRender();st('Recebido do celular às '+hhmm(new Date(d.t))+' ✓');
+  const t=await (await fetch(NTFY+padCode()+'/json?poll=1&since=12h',{cache:'no-store'})).text();
+  const msgs=t.trim().split('\n').filter(Boolean).map(x=>JSON.parse(x)).filter(m=>m.attachment&&m.attachment.url);
+  if(!msgs.length){st('Nada enviado pelo celular nas últimas 12 horas.');return}
+  const m=msgs[msgs.length-1];if(m.time*1000===pcUlt&&silencioso)return;
+  const fr=await fetch(m.attachment.url,{cache:'no-store'});if(!fr.ok){st('O último envio expirou (mais de 3h). No celular, toque em "Mandar agora".');return}
+  let d;try{d=await decifrar(await fr.text(),CHAVE,padCode())}catch(e){st('Não consegui abrir o último envio.');return}
+  pcUlt=m.time*1000;pcDados=d;pcRender();st('Recebido do celular às '+hhmm(new Date(d.t))+' ✓');
  }catch(e){st('Sem conexão com o servidor. Tente de novo.')}
 }
 function pcRender(){
@@ -983,7 +966,7 @@ document.addEventListener('click',e=>{
  else if(t.id=='add'){const n=novo();S.pts.push(n);S.cur=n.id;save();render()}
  else if(t.id=='back'){S.cur=null;limpar();save();render();if(S.padAuto!==false){clearTimeout(padTimer);padEnviar()}}
  else if(t.id=='del')arm(t,'Toque de novo',()=>{S.pts=S.pts.filter(x=>x.id!=S.cur);S.cur=null;save();render()});
- else if(t.id=='wipe')arm(t,S.pts.length&&!(S.relat>Date.now()-36e5)?'Sem relatório baixado. Toque de novo para apagar':'Toque de novo para apagar tudo',()=>{S={pts:[],cur:null,view:'leitos',sel:S.sel,pad:S.pad,padAuto:S.padAuto,perfis:S.perfis,perfil:S.perfil,relay:S.relay,pcCode:S.pcCode};clearTimeout(padTimer);save();render();padEnviar(true)});
+ else if(t.id=='wipe')arm(t,S.pts.length&&!(S.relat>Date.now()-36e5)?'Sem relatório baixado. Toque de novo para apagar':'Toque de novo para apagar tudo',()=>{S={pts:[],cur:null,view:'leitos',sel:S.sel,pad:S.pad,padAuto:S.padAuto,perfis:S.perfis,perfil:S.perfil};clearTimeout(padTimer);save();render();padEnviar(true)});
  else if(t.dataset.ck&&p){const k=t.dataset.ck,v=+t.dataset.v,o=p.c[k]||{};p.c[k]=o.s==v?{}:{s:v,t:o.t};save();check(p);out(p);if(v==2&&p.c[k].s==2){const i=$('#ct_'+k);if(i)i.focus()}}
  else if(t.id=='allok'&&p){itens(p).forEach(x=>{if(!cst(p,x.k))p.c[x.k]={s:1}});save();check(p);out(p)}
  else if(t.dataset.copy=='ps'&&p){copiar(t,passagem(p),$('#docps'))}
@@ -1024,7 +1007,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-aci]');if(
 document.addEventListener('keydown',e=>{const el=e.target;if(!el.dataset||!el.dataset.ac)return;const box=el.parentNode.querySelector('.acl');if(!box||box.hidden)return;const bs=[...box.querySelectorAll('button')];let k=bs.findIndex(b=>b.classList.contains('on'));
  if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();if(k>=0)bs[k].classList.remove('on');k=e.key=='ArrowDown'?Math.min(bs.length-1,k+1):Math.max(0,k-1);if(bs[k]){bs[k].classList.add('on');bs[k].scrollIntoView({block:'nearest'})}}
  else if(e.key=='Enter'&&k>=0){e.preventDefault();acEscolhe(el,+bs[k].dataset.aci)}else if(e.key=='Escape')acFecha()});
-document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='pccod'){pcUlt=0;pcBuscar()}});
 document.addEventListener('keydown',e=>{if(e.key=='Escape'&&$('#egm')&&!$('#egm').hidden)egFechar()});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.fin){const[id,k]=e.target.dataset.fin.split(':'),p=S.pts.find(x=>x.id==id);if(p){finK(p)[k]=e.target.checked;save();lista()}return}
  if(e.target.id=='padauto'){S.padAuto=e.target.checked;save();if(S.padAuto)padEnviar();else padSt('Automático desligado.')}});
