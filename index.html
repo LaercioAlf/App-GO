@@ -804,7 +804,7 @@ const b64=u=>{let x='';for(let i=0;i<u.length;i+=32768)x+=String.fromCharCode.ap
 const unb64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
 async function cifrar(obj,senha,topic){const k=await chave(senha,topic),iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(obj))));return'VGO1.'+b64(iv)+'.'+b64(ct)}
 async function decifrar(txt,senha,topic){const[h,iv,ct]=txt.trim().split('.');if(h!='VGO1')throw new Error('formato');const k=await chave(senha,topic);return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv)},k,unb64(ct))))}
-let padTimer=null,padUlt=null,padMsg='';
+let padTimer=null,padUlt=null,padMsg='',padPausa=0;
 function padSt(m){padMsg=m;document.querySelectorAll('.padst').forEach(el=>el.textContent=m)}
 const hhmm=(d=new Date())=>pad(d.getHours())+':'+pad(d.getMinutes());
 async function padEnviar(vazio){
@@ -812,10 +812,10 @@ async function padEnviar(vazio){
  const obj=vazio?{t:Date.now(),pts:[]}:pacote(),k=JSON.stringify(obj.pts);
  if(!vazio&&k===padUlt){padSt('Já está atualizado no computador ✓');return}
  padSt('Enviando…');
- try{const body=await cifrar(obj,CHAVE,padCode());const r=await fetch(NTFY+padCode(),{method:'PUT',body,headers:{Filename:'visita-go.txt'}});if(!r.ok)throw new Error('erro '+r.status);padUlt=k;padSt((vazio?'Computador limpo às ':'Enviado às ')+hhmm()+' ✓')}
- catch(e){padSt(navigator.onLine===false?'Sem internet: envia sozinho quando a conexão voltar.':'Não consegui enviar ('+(e.message||e)+'). Toque em "Mandar agora".')}
+ try{const body=await cifrar(obj,CHAVE,padCode());const r=await fetch(NTFY+padCode(),{method:'PUT',body,headers:{Filename:'visita-go.txt'}});if(!r.ok){if(r.status==429)padPausa=Date.now()+5*6e4;throw new Error('erro '+r.status+(r.status==429?': servidor limitou os envios':''))}padPausa=0;padUlt=k;padSt((vazio?'Computador limpo às ':'Enviado às ')+hhmm()+' ✓')}
+ catch(e){padSt(navigator.onLine===false?'Sem internet: envia sozinho quando a conexão voltar. Enquanto isso use "Baixar relatório" ou "Copiar tudo".':'Não consegui enviar ('+(e.message||e)+'). Use "Baixar relatório" ou "Copiar tudo" e mande pra você (AirDrop, WhatsApp, e-mail).')}
 }
-function padAgendar(){if(S.padAuto===false||!S.pts||!S.pts.length)return;clearTimeout(padTimer);padTimer=setTimeout(()=>padEnviar(),12000)}
+function padAgendar(){if(S.padAuto===false||!S.pts||!S.pts.length||Date.now()<padPausa)return;clearTimeout(padTimer);padTimer=setTimeout(()=>padEnviar(),12000)}
 addEventListener('online',()=>{if(S.padAuto!==false&&S.pts.length)padEnviar()});
 async function baixarRelatorio(b){
  if(!S.pts.length){b.textContent='Nenhum leito pra salvar';setTimeout(()=>b.textContent='Baixar relatório',1800);return}
@@ -826,7 +826,15 @@ async function baixarRelatorio(b){
  const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
  S.relat=Date.now();save();b.textContent='Relatório baixado ✓';setTimeout(()=>b.textContent='Baixar relatório',2000);
 }
-function padView(){$('#pad').innerHTML=`<h3>Passar pro computador</h3><div class="chips" style="grid-column:1/-1"><button class="cp" data-padnow="1">Mandar agora</button><label class="chip"><input type="checkbox" id="padauto"${S.padAuto!==false?' checked':''}>Mandar automático</label><button id="pcabrir">Estou no computador: receber</button><button id="relat">Baixar relatório</button></div><p><b class="padst">${esc(padMsg)}</b><br>Com o automático ligado, o celular manda as evoluções sozinho uns segundos depois de cada mudança e ao voltar pra lista. No computador do hospital, abra este mesmo link e toque em "Estou no computador: receber". "Encerrar plantão" limpa o que está lá.</p>`}
+// Plano B sem internet/servidor: copia o relatório inteiro pra colar no WhatsApp, e-mail ou notas.
+function copiarTudo(b){
+ if(!S.pts.length){b.textContent='Nenhum leito';setTimeout(()=>b.textContent='Copiar tudo (texto)',1800);return}
+ const d=new Date(),txt='RELATÓRIO VISITA GO\nPLANTÃO DE '+br(ymd(d))+' · GERADO ÀS '+hhmm(d)+'\n\n'+textoTodos()+'\n';
+ const ok=()=>{b.textContent='Copiado ✓ cole no WhatsApp/e-mail';setTimeout(()=>b.textContent='Copiar tudo (texto)',2500)};
+ const alt=()=>{const ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,txt.length);let r=false;try{r=document.execCommand('copy')}catch(e){}ta.remove();if(r)ok();else{b.textContent='Não copiou: use Baixar relatório';setTimeout(()=>b.textContent='Copiar tudo (texto)',2500)}};
+ try{navigator.clipboard.writeText(txt).then(ok,alt)}catch(e){alt()}
+}
+function padView(){$('#pad').innerHTML=`<h3>Passar pro computador</h3><div class="chips" style="grid-column:1/-1"><button class="cp" data-padnow="1">Mandar agora</button><label class="chip"><input type="checkbox" id="padauto"${S.padAuto!==false?' checked':''}>Mandar automático</label><button id="pcabrir">Estou no computador: receber</button><button id="relat">Baixar relatório</button><button id="cptudo">Copiar tudo (texto)</button></div><p><b class="padst">${esc(padMsg)}</b><br>Com o automático ligado, o celular manda as evoluções sozinho uns segundos depois de cada mudança e ao voltar pra lista. No computador do hospital, abra este mesmo link e toque em "Estou no computador: receber". "Encerrar plantão" limpa o que está lá.</p>`}
 let pcUlt=0,pcDados=null,pcTimer=null,pcSel='';
 function pcView(){
  $('#pcv').innerHTML=`<div class="edbar"><button data-view="leitos">← Voltar</button><h2>Receber no computador</h2></div><p class="note" style="margin:-6px 0 12px">Recebendo as pacientes de <b>${esc(S.perfil||'(nenhum perfil escolhido)')}</b>. Pra ver outro, troque o perfil no topo.</p><div class="chips" style="margin-bottom:14px"><button class="cp" id="pcbuscar">Atualizar agora</button><b id="pcst" style="align-self:center"></b></div><div id="pcout"></div>`;
@@ -941,6 +949,7 @@ document.addEventListener('click',e=>{
  if(t.id=='sugenv'){const ta=$('#sugtxt'),st=$('#sugst'),m=ta.value.trim();if(!m){ta.focus();return}t.disabled=true;st.textContent='Enviando…';
   fetch(NTFY+SUG,{method:'POST',body:m+'\n\n— '+(S.perfil||'sem perfil'),headers:{Title:'Sugestao - Prescricao GO',Tags:'bulb'}}).then(r=>{if(!r.ok)throw 0;ta.value='';st.textContent='Enviado, obrigado! ✓'}).catch(()=>{st.textContent='Não enviou. Confira a internet e tente de novo.'}).finally(()=>{t.disabled=false});return}
  if(t.id=='relat'){baixarRelatorio(t);return}
+ if(t.id=='cptudo'){copiarTudo(t);return}
  if(t.id=='passall'){passAbrir();return}
  if(t.dataset.pscp){copiar(t,$('#psta').value,$('#psta'));return}
  if(t.dataset.psone){if(arr.moveu)return;passAbrir(t.dataset.psone);{const a=$('#psta');a.style.height='auto';a.style.height=Math.min(a.scrollHeight+4,innerHeight*.6)+'px'}return}
