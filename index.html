@@ -812,8 +812,9 @@ async function padEnviar(vazio){
  const obj=vazio?{t:Date.now(),pts:[]}:pacote(),k=JSON.stringify(obj.pts);
  if(!vazio&&k===padUlt){padSt('Já está atualizado no computador ✓');return}
  padSt('Enviando…');
- try{const body=await cifrar(obj,CHAVE,padCode());const r=await fetch(NTFY+padCode(),{method:'PUT',body,headers:{Filename:'visita-go.txt'}});if(!r.ok){if(r.status==429)padPausa=Date.now()+5*6e4;throw new Error('erro '+r.status+(r.status==429?': servidor limitou os envios':''))}padPausa=0;padUlt=k;padSt((vazio?'Computador limpo às ':'Enviado às ')+hhmm()+' ✓')}
- catch(e){padSt(navigator.onLine===false?'Sem internet: envia sozinho quando a conexão voltar. Enquanto isso use "Baixar relatório" ou "Copiar tudo".':'Não consegui enviar ('+(e.message||e)+'). Use "Baixar relatório" ou "Copiar tudo" e mande pra você (AirDrop, WhatsApp, e-mail).')}
+ try{const body=await cifrar(obj,CHAVE,padCode());// POST simples (sem cabeçalho extra) evita a checagem prévia de CORS que o Safari faz; se falhar, tenta o PUT antigo.
+let r;try{r=await fetch(NTFY+padCode()+'?filename=visita-go.txt',{method:'POST',body})}catch(e1){r=await fetch(NTFY+padCode(),{method:'PUT',body,headers:{Filename:'visita-go.txt'}})}if(!r.ok){if(r.status==429)padPausa=Date.now()+5*6e4;throw new Error('erro '+r.status+(r.status==429?': servidor limitou os envios':''))}padPausa=0;padUlt=k;padSt((vazio?'Computador limpo às ':'Enviado às ')+hhmm()+' ✓')}
+ catch(e){padSt(navigator.onLine===false?'Sem internet: envia sozinho quando a conexão voltar. Enquanto isso use "Baixar relatório" ou "Copiar tudo".':(e instanceof TypeError?'A rede não deixou chegar no servidor (Wi-Fi do hospital pode bloquear): desligue o Wi-Fi, use o 4G e toque em "Mandar agora". Ou use':'Não consegui enviar ('+(e.message||e)+'). Use')+' "Baixar relatório" ou "Copiar tudo" e mande pra você (AirDrop, WhatsApp, e-mail).')}
 }
 function padAgendar(){if(S.padAuto===false||!S.pts||!S.pts.length||Date.now()<padPausa)return;clearTimeout(padTimer);padTimer=setTimeout(()=>padEnviar(),12000)}
 addEventListener('online',()=>{if(S.padAuto!==false&&S.pts.length)padEnviar()});
