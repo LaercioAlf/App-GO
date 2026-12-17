@@ -1,4 +1,5 @@
 // Ponte Prescrição GO -> ntfy.sh (o ntfy recusa envio direto de sites desde 16/12/2026).
+// Publicada pela Cloudflare a partir da branch main (wrangler.jsonc na raiz).
 const ORIGEM = 'https://laercioalf.github.io';
 const CORS = {
   'Access-Control-Allow-Origin': ORIGEM,
