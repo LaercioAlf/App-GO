@@ -1,0 +1,6 @@
+// Só para a ponte Cloudflare (vgo-ponte). O app em si continua no GitHub Pages.
+{
+  "name": "vgo-ponte",
+  "main": "ponte/worker.js",
+  "compatibility_date": "2026-12-01"
+}
