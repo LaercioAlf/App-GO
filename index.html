@@ -793,6 +793,8 @@ function perfView(){const b=$('#perfbtn'),m=$('#perfmenu');if(!b)return;b.textCo
  m.innerHTML=PERFIS.map(n=>`<button class="pfsel${n==S.perfil?' on':''}" data-perf="${esc(n)}">${n==S.perfil?'✓ ':''}${esc(n)}</button>`).join('')+`<p class="pfvazio">Toque no seu nome. O computador só recebe as pacientes do perfil escolhido.</p>`}
 function trocaPerfil(n){S.perfil=n;padUlt=null;pcUlt=0;pcDados=null;pcSel='';save();$('#perfmenu').hidden=true;perfView();render()}
 const NTFY='https://ntfy.sh/',SUG='vgo-sugestoes-8n03ia95il';
+// Envio passa pela ponte (Cloudflare Worker): o ntfy.sh recusa publicar direto de sites desde 16/12/2026. Receber continua direto no ntfy.
+const PUB='https://vgo-ponte.laercioalf.workers.dev/';
 const ordenados=()=>[...S.pts];// mesma ordem da tela de leitos
 const pacote=()=>({t:Date.now(),pts:ordenados().map(p=>({n:'QUARTO '+(p.q||'?')+'  ·  '+(temLetra(p.l)?U(p.l):'LEITO '+(p.l||'?'))+'  ·  '+U(TIPOS[p.tipo].nome).replace(' · ',' - '),r:rotulo(p),at:atPacote(p),docs:docsOf(p).concat(atPacote(p)?[['Atestado',atTxt(atPacote(p))]]:[]).concat((()=>{const L=rxLista(p).L;return L.length?[['Prescrição do dia',L.map(x=>'- '+x.t).join('\n')]]:[]})()).concat([['Passagem de caso (preceptor)',passagem(p)]])}))});
 function textoDe(pts){const L='═'.repeat(64);
@@ -812,7 +814,7 @@ async function padEnviar(vazio){
  const obj=vazio?{t:Date.now(),pts:[]}:pacote(),k=JSON.stringify(obj.pts);
  if(!vazio&&k===padUlt){padSt('Já está atualizado no computador ✓');return}
  padSt('Enviando…');
- try{const body=await cifrar(obj,CHAVE,padCode());const r=await fetch(NTFY+padCode(),{method:'PUT',body,headers:{Filename:'visita-go.txt'}});if(!r.ok){if(r.status==429)padPausa=Date.now()+5*6e4;throw new Error('erro '+r.status+(r.status==429?': servidor limitou os envios':''))}padPausa=0;padUlt=k;padSt((vazio?'Computador limpo às ':'Enviado às ')+hhmm()+' ✓')}
+ try{const body=await cifrar(obj,CHAVE,padCode());const r=await fetch(PUB+padCode(),{method:'PUT',body,headers:{Filename:'visita-go.txt'}});if(!r.ok){if(r.status==429)padPausa=Date.now()+5*6e4;throw new Error('erro '+r.status+(r.status==429?': servidor limitou os envios':''))}padPausa=0;padUlt=k;padSt((vazio?'Computador limpo às ':'Enviado às ')+hhmm()+' ✓')}
  catch(e){padSt(navigator.onLine===false?'Sem internet: envia sozinho quando a conexão voltar. Enquanto isso use "Baixar relatório" ou "Copiar tudo".':'Não consegui enviar ('+(e.message||e)+'). Use "Baixar relatório" ou "Copiar tudo" e mande pra você (AirDrop, WhatsApp, e-mail).')}
 }
 function padAgendar(){if(S.padAuto===false||!S.pts||!S.pts.length||Date.now()<padPausa)return;clearTimeout(padTimer);padTimer=setTimeout(()=>padEnviar(),12000)}
@@ -947,7 +949,7 @@ document.addEventListener('click',e=>{
  if(t.dataset.perf!=null){trocaPerfil(t.dataset.perf);return}
  if(t.dataset.ir){const e=$('#'+t.dataset.ir);if(e){e.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>e.focus(),350)}return}
  if(t.id=='sugenv'){const ta=$('#sugtxt'),st=$('#sugst'),m=ta.value.trim();if(!m){ta.focus();return}t.disabled=true;st.textContent='Enviando…';
-  fetch(NTFY+SUG,{method:'POST',body:m+'\n\n— '+(S.perfil||'sem perfil'),headers:{Title:'Sugestao - Prescricao GO',Tags:'bulb'}}).then(r=>{if(!r.ok)throw 0;ta.value='';st.textContent='Enviado, obrigado! ✓'}).catch(()=>{st.textContent='Não enviou. Confira a internet e tente de novo.'}).finally(()=>{t.disabled=false});return}
+  fetch(PUB+SUG,{method:'POST',body:m+'\n\n— '+(S.perfil||'sem perfil'),headers:{Title:'Sugestao - Prescricao GO',Tags:'bulb'}}).then(r=>{if(!r.ok)throw 0;ta.value='';st.textContent='Enviado, obrigado! ✓'}).catch(()=>{st.textContent='Não enviou. Confira a internet e tente de novo.'}).finally(()=>{t.disabled=false});return}
  if(t.id=='relat'){baixarRelatorio(t);return}
  if(t.id=='cptudo'){copiarTudo(t);return}
  if(t.id=='passall'){passAbrir();return}
