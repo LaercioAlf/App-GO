@@ -15,7 +15,8 @@ self.addEventListener('activate', e => {
 
 // Abre o que está guardado na hora e, se houver internet, atualiza por trás para a próxima vez.
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  // Só guarda os arquivos do próprio app: ponte e ntfy sempre vão direto pra rede (senão o PC recebia dado velho).
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(caches.open(CACHE).then(async cache => {
     const hit = await cache.match(e.request, { ignoreSearch: true });
     const net = fetch(e.request).then(res => {

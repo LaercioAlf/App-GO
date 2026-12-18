@@ -798,7 +798,7 @@ function perfView(){const b=$('#perfbtn'),m=$('#perfmenu');if(!b)return;b.textCo
  m.innerHTML=PERFIS.map(n=>`<button class="pfsel${n==S.perfil?' on':''}" data-perf="${esc(n)}">${n==S.perfil?'✓ ':''}${esc(n)}</button>`).join('')+`<p class="pfvazio">Toque no seu nome. O computador só recebe as pacientes do perfil escolhido.</p>`}
 function trocaPerfil(n){S.perfil=n;padUlt=null;pcUlt=0;pcDados=null;pcSel='';save();$('#perfmenu').hidden=true;perfView();render()}
 const NTFY='https://ntfy.sh/',SUG='vgo-sugestoes-8n03ia95il';
-// Envio passa pela ponte (Cloudflare Worker): o ntfy.sh recusa publicar direto de sites desde 16/12/2026. Receber continua direto no ntfy.
+// Envio e recebimento passam pela ponte (Cloudflare Worker), que guarda o último envio de cada perfil (v35). Sugestões: ponte -> ntfy.
 const PUB='https://vgo-ponte.laercioalf.workers.dev/';
 const ordenados=()=>[...S.pts];// mesma ordem da tela de leitos
 const pacote=()=>({t:Date.now(),pts:ordenados().map(p=>({n:'QUARTO '+(p.q||'?')+'  ·  '+(temLetra(p.l)?U(p.l):'LEITO '+(p.l||'?'))+'  ·  '+U(TIPOS[p.tipo].nome).replace(' · ',' - '),r:rotulo(p),at:atPacote(p),docs:docsOf(p).concat(atPacote(p)?[['Atestado',atTxt(atPacote(p))]]:[]).concat((()=>{const L=rxLista(p).L;return L.length?[['Prescrição do dia',L.map(x=>'- '+x.t).join('\n')]]:[]})()).concat([['Passagem de caso (preceptor)',passagem(p)]])}))});
@@ -852,13 +852,19 @@ async function pcBuscar(silencioso){
  if(!S.perfil){st('Escolha o perfil no botão do topo.');return}
  if(!silencioso)st('Buscando…');
  try{
-  const t=await (await fetch(NTFY+padCode()+'/json?poll=1&since=12h',{cache:'no-store'})).text();
-  const msgs=t.trim().split('\n').filter(Boolean).map(x=>JSON.parse(x)).filter(m=>m.attachment&&m.attachment.url);
-  if(!msgs.length){st('Nada enviado pelo celular nas últimas 12 horas.');return}
-  const m=msgs[msgs.length-1];if(m.time*1000===pcUlt&&silencioso)return;
-  const fr=await fetch(m.attachment.url,{cache:'no-store'});if(!fr.ok){st('O último envio expirou (mais de 3h). No celular, toque em "Mandar agora".');return}
-  let d;try{d=await decifrar(await fr.text(),CHAVE,padCode())}catch(e){st('Não consegui abrir o último envio.');return}
-  pcUlt=m.time*1000;pcDados=d;pcRender();st('Recebido do celular às '+hhmm(new Date(d.t))+' ✓');
+  // v35: o último envio fica guardado na própria ponte. Se lá estiver vazio, tenta o ntfy (celular ainda na versão antiga).
+  let txt=null;const pr=await fetch(PUB+padCode(),{cache:'no-store'}).catch(()=>null);
+  if(pr&&pr.ok)txt=await pr.text();
+  else{
+   const t=await (await fetch(NTFY+padCode()+'/json?poll=1&since=12h',{cache:'no-store'})).text();
+   const msgs=t.trim().split('\n').filter(Boolean).map(x=>JSON.parse(x)).filter(m=>m.attachment&&m.attachment.url);
+   if(!msgs.length){st('Nada enviado pelo celular nas últimas 12 horas.');return}
+   const fr=await fetch(msgs[msgs.length-1].attachment.url,{cache:'no-store'});if(!fr.ok){st('O último envio expirou. No celular, toque em "Mandar agora".');return}
+   txt=await fr.text();
+  }
+  let d;try{d=await decifrar(txt,CHAVE,padCode())}catch(e){st('Não consegui abrir o último envio.');return}
+  if(d.t===pcUlt&&silencioso)return;
+  pcUlt=d.t;pcDados=d;pcRender();st('Recebido do celular às '+hhmm(new Date(d.t))+' ✓');
  }catch(e){st('Sem conexão com o servidor. Tente de novo.')}
 }
 function pcRender(){
