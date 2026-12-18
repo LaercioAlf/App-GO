@@ -1,5 +1,7 @@
 {
   "name": "vgo-ponte",
   "main": "worker.js",
-  "compatibility_date": "2026-12-01"
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "CAIXA", "class_name": "Caixa" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Caixa"] }]
 }
