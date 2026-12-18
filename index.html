@@ -288,7 +288,7 @@ const queixas=p=>{const g=TIPOS[p.tipo].g;return PERG.filter(x=>inG(x,g)&&cst(p,
 
 let S={pts:[],cur:null,view:'leitos',sel:{}};
 function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return null}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof padAgendar=='function')padAgendar()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof padAgendar=='function')padAgendar();if(typeof syAgendar=='function')syAgendar()}
 function novo(o){return Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),q:'',l:'',tipo:'ces1',data:'',hora:'',ind:'',ts:'',vdrl:'NR',hiv:'NR',tsRN:'',alta17:false,gpa:'',comorb:'NEGA',alerg:'NEGA',gG:'',gPC:'',gPN:'',gA:'',adm:'',atDias:'',pas:'',pad:'',paL:[],aDip:false,aAmox:false,aCef:false,rx:{},anemia:false,rafia:false,natimorto:false,semAlta:false,pa:'',hb:'',labs:'',outros:'',conduta:'',dum:'',usgData:'',usgIg:'',hda:'',tax:'',bcf:'',atb:'',atbIni:'',emuso:'',curta:false,c:{}},o||{})}
 const temLetra=x=>/[A-Za-zÀ-ÿ]/.test(String(x||''));
 const rotulo=p=>'Q'+(p.q||'?')+' · '+(temLetra(p.l)?U(p.l):'L'+(p.l||'?'));
@@ -779,10 +779,10 @@ function meta(p){
 function lista(){
  const pts=S.pts;// ordem de criação; segure e arraste para mudar
  $('#passall').hidden=!pts.length;$('#cnt').textContent=pts.length?pts.length+(pts.length>1?' pacientes':' paciente'):'';
- padView();
+ padView();const cfs=new Set(syEstado().conf.map(c=>c.id));
  $('#cards').innerHTML=pts.map(p=>{
   const it=itens(p),ok=it.filter(x=>cst(p,x.k)).length,alt=it.filter(x=>cst(p,x.k)==2).length,bad=alertas(p).filter(a=>a[0]=='bad').length;
-  const tags=[p.ex?'<span class="tag">exemplo</span>':'',alt?`<span class="tag bad">${alt} alterado${alt>1?'s':''}</span>`:'',bad?`<span class="tag warn">${bad} alerta${bad>1?'s':''}</span>`:'',(()=>{const n=faltando(p).length;return n?`<span class="tag warn">${n} faltando</span>`:''})(),altaHoje(p)?'<span class="tag">alta</span>':''].join('');
+  const tags=[p.ex?'<span class="tag">exemplo</span>':'',cfs.has(p.id)?'<span class="tag warn">conflito</span>':'',alt?`<span class="tag bad">${alt} alterado${alt>1?'s':''}</span>`:'',bad?`<span class="tag warn">${bad} alerta${bad>1?'s':''}</span>`:'',(()=>{const n=faltando(p).length;return n?`<span class="tag warn">${n} faltando</span>`:''})(),altaHoje(p)?'<span class="tag">alta</span>':''].join('');
   const fi=finItens(p),fk=finK(p),nf=fi.filter(x=>fk[x[0]]).length;
   return`<div class="cardbox" data-pid="${esc(p.id)}"><button class="pscard" data-psone="${esc(p.id)}">Passagem para o preceptor</button><button class="card" data-open="${esc(p.id)}"><span class="bed">${esc(rotulo(p))}</span><span class="tp">${esc(TIPOS[p.tipo].nome)}</span><span class="meta">${esc(meta(p))} · ${ok}/${it.length} avaliados</span><span class="tags">${tags}</span><span class="bar"><i style="width:${ok/it.length*100}%"></i></span></button><div class="fin">${fi.map(x=>`<label class="${fk[x[0]]?'ok':''}"><input type="checkbox" data-fin="${esc(p.id)}:${x[0]}" id="fin_${esc(p.id)}_${x[0]}"${fk[x[0]]?' checked':''}>${x[1]}</label>`).join('')}${nf==fi.length?'<span class="feito">Tudo pronto ✓</span>':''}</div></div>`}).join('')+'<button class="card add" id="add">+ Novo leito</button>';
 }
@@ -875,7 +875,7 @@ const padCode=()=>TOPIC+'-'+slug(S.perfil);
 const PERFIS=['LAÉRCIO'];
 function perfView(){const b=$('#perfbtn'),m=$('#perfmenu');if(!b)return;b.textContent=(S.perfil?'Perfil: '+S.perfil:'Escolher perfil')+' ▾';
  m.innerHTML=PERFIS.map(n=>`<button class="pfsel${n==S.perfil?' on':''}" data-perf="${esc(n)}">${n==S.perfil?'✓ ':''}${esc(n)}</button>`).join('')+`<p class="pfvazio">Toque no seu nome. O computador só recebe as pacientes do perfil escolhido.</p>`}
-function trocaPerfil(n){S.perfil=n;padUlt=null;pcUlt=0;pcDados=null;pcSel='';save();$('#perfmenu').hidden=true;perfView();render()}
+function trocaPerfil(n){S.perfil=n;padUlt=null;pcUlt=0;pcDados=null;pcSel='';save();$('#perfmenu').hidden=true;perfView();render();syAgora()}
 const NTFY='https://ntfy.sh/',SUG='vgo-sugestoes-8n03ia95il';
 // Envio e recebimento passam pela ponte (Cloudflare Worker), que guarda o último envio de cada perfil (v35). Sugestões: ponte -> ntfy.
 const PUB='https://vgo-ponte.laercioalf.workers.dev/';
@@ -885,7 +885,9 @@ function textoDe(pts){const L='═'.repeat(64);
  return pts.map((p,i)=>L+'\n'+L+'\n   PACIENTE '+(i+1)+' DE '+pts.length+'  ▶  '+p.n+'\n'+L+'\n'+L+'\n\n'+p.docs.map(d=>'────────── '+U(d[0])+' ──────────\n\n'+d[1]).join('\n\n\n')).join('\n\n\n\n')+(pts.length?'\n\n\n'+L+'\n   FIM ('+pts.length+(pts.length>1?' PACIENTES':' PACIENTE')+')\n'+L:'')}
 const textoTodos=()=>textoDe(pacote().pts);
 const enc=new TextEncoder(),dec=new TextDecoder();
-async function chave(senha,topic){const base=await crypto.subtle.importKey('raw',enc.encode(senha),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:enc.encode('visita-go:'+topic),iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+const chaves={};// PBKDF2 é lento no celular: deriva uma vez por tópico
+function chave(senha,topic){const k=senha+'|'+topic;return chaves[k]||(chaves[k]=chave0(senha,topic).catch(e=>{delete chaves[k];throw e}))}
+async function chave0(senha,topic){const base=await crypto.subtle.importKey('raw',enc.encode(senha),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:enc.encode('visita-go:'+topic),iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 const b64=u=>{let x='';for(let i=0;i<u.length;i+=32768)x+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(x)};
 const unb64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
 async function cifrar(obj,senha,topic){const k=await chave(senha,topic),iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(obj))));return'VGO1.'+b64(iv)+'.'+b64(ct)}
@@ -920,7 +922,7 @@ function copiarTudo(b){
  const alt=()=>{const ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,txt.length);let r=false;try{r=document.execCommand('copy')}catch(e){}ta.remove();if(r)ok();else{b.textContent='Não copiou: use Baixar relatório';setTimeout(()=>b.textContent='Copiar tudo (texto)',2500)}};
  try{navigator.clipboard.writeText(txt).then(ok,alt)}catch(e){alt()}
 }
-function padView(){$('#pad').innerHTML=`<h3>Passar pro computador</h3><div class="chips" style="grid-column:1/-1"><button class="cp" data-padnow="1">Mandar agora</button><label class="chip"><input type="checkbox" id="padauto"${S.padAuto!==false?' checked':''}>Mandar automático</label><button id="pcabrir">Estou no computador: receber</button><button id="relat">Baixar relatório</button><button id="cptudo">Copiar tudo (texto)</button></div><p><b class="padst">${esc(padMsg)}</b><br>Com o automático ligado, o celular manda as evoluções sozinho uns segundos depois de cada mudança e ao voltar pra lista. No computador do hospital, abra este mesmo link e toque em "Estou no computador: receber". "Encerrar plantão" limpa o que está lá.</p>`}
+function padView(){$('#pad').innerHTML=`<h3>Passar pro computador</h3><div class="chips" style="grid-column:1/-1"><button class="cp" data-padnow="1">Mandar agora</button><label class="chip"><input type="checkbox" id="padauto"${S.padAuto!==false?' checked':''}>Mandar automático</label><button id="pcabrir">Estou no computador: receber</button><button id="relat">Baixar relatório</button><button id="cptudo">Copiar tudo (texto)</button></div><div class="sybox" style="grid-column:1/-1"><label class="chip"><input type="checkbox" id="syauto"${S.sync!==false?' checked':''}>Sincronizar leitos (celular e computador)</label>${S.sync!==false&&!('ontouchstart' in window)?'<button id="sysair">Sair deste computador</button>':''}<p style="margin:6px 0 0"><b class="syst">${esc(S.perfil?(S.sync===false?'Sincronização desligada neste aparelho.':sy.msg):'Escolha seu perfil no topo para sincronizar.')}</b><br>Abra este link no celular e no computador com o mesmo perfil: os leitos aparecem e podem ser editados nos dois, uns segundos depois de cada mudança. "Sair deste computador" apaga os leitos só daqui (no celular continuam).</p></div><p><b class="padst">${esc(padMsg)}</b><br>Com o automático ligado, o celular manda as evoluções sozinho uns segundos depois de cada mudança e ao voltar pra lista. No computador do hospital, abra este mesmo link e toque em "Estou no computador: receber". "Encerrar plantão" limpa o que está lá.</p>`}
 let pcUlt=0,pcDados=null,pcTimer=null,pcSel='';
 function pcView(){
  $('#pcv').innerHTML=`<div class="edbar"><button data-view="leitos">← Voltar</button><h2>Receber no computador</h2></div><p class="note" style="margin:-6px 0 12px">Recebendo as pacientes de <b>${esc(S.perfil||'(nenhum perfil escolhido)')}</b>. Pra ver outro, troque o perfil no topo.</p><div class="chips" style="margin-bottom:14px"><button class="cp" id="pcbuscar">Atualizar agora</button><b id="pcst" style="align-self:center"></b></div><div id="pcout"></div>`;
@@ -954,6 +956,109 @@ function pcRender(){
  o.innerHTML=`<div class="pcchips">${d.pts.map((x,k)=>`<button class="pcchip${k==i?' on':''}" data-pcsel="${k}">${esc(lab(x))}</button>`).join('')}</div><div class="pane"><h3 style="font-size:24px">${esc(p.n)}</h3>${p.at?atBox(p.at):''}${p.docs.map((x,j)=>`<div class="doc"><div class="dh"><b>${esc(x[0])}</b><button class="cp" data-pcc="${i}-${j}">Copiar</button></div><textarea readonly id="pct${i}-${j}" rows="6"></textarea></div>`).join('')}</div><button class="allcp" style="width:100%" data-pcc="all">Copiar todas as pacientes juntas (${d.pts.length})</button>`;
  p.docs.forEach((x,j)=>{const ta=$('#pct'+i+'-'+j);ta.value=x[1];ta.style.height='auto';ta.style.height=ta.scrollHeight+4+'px'});
 }
+// ===== Sincronização dos leitos (v38) =====
+// Celular e computador no mesmo perfil ficam com os mesmos leitos, editáveis nos dois.
+// O estado vai cifrado (AES-GCM, igual ao envio pro PC) para a ponte, que só guarda e compara versões.
+// Edição ao mesmo tempo: junta campo a campo com a última versão sincronizada (base). Se os dois aparelhos
+// mudaram o MESMO campo, fica o deste aparelho e o outro valor é guardado em "conflitos" para restaurar com um toque.
+// Leito apagado num aparelho e editado no outro: o leito fica (nunca perde edição).
+//<sync-merge>
+const isObj=x=>x!==null&&typeof x=='object'&&!Array.isArray(x);
+function deq(a,b){if(a===b)return true;if(typeof a!=typeof b||a===null||b===null||typeof a!='object')return false;
+ if(Array.isArray(a)!=Array.isArray(b))return false;
+ if(Array.isArray(a))return a.length==b.length&&a.every((x,i)=>deq(x,b[i]));
+ const ka=Object.keys(a).filter(k=>a[k]!==undefined),kb=Object.keys(b).filter(k=>b[k]!==undefined);
+ return ka.length==kb.length&&ka.every(k=>deq(a[k],b[k]))}
+function merge3(b,l,r,path,conf){
+ if(deq(l,r))return l;if(deq(l,b))return r;if(deq(r,b))return l;
+ if(isObj(l)&&isObj(r)){const o={},bb=isObj(b)?b:{};for(const k of new Set([...Object.keys(l),...Object.keys(r)])){const v=merge3(bb[k],l[k],r[k],path.concat(k),conf);if(v!==undefined)o[k]=v}return o}
+ if(l===undefined)return r;if(r===undefined)return l;
+ conf.push({k:path,mine:l,other:r});return l;
+}
+function mergePts(B,L,R){
+ const m=a=>new Map(a.map(p=>[p.id,p])),bm=m(B),lm=m(L),rm=m(R),conf=[],res=new Map();
+ for(const id of new Set([...lm.keys(),...rm.keys()])){const b=bm.get(id),l=lm.get(id),r=rm.get(id);
+  if(l&&r)res.set(id,merge3(b,l,r,[id],conf));
+  else if(l){if(!b||!deq(l,b))res.set(id,l)}// novo aqui, ou apagado lá mas editado aqui
+  else if(!b||!deq(r,b))res.set(id,r)}// novo lá, ou apagado aqui mas editado lá
+ const ids=a=>a.map(p=>p.id),mudouOrdem=!deq(ids(L).filter(i=>bm.has(i)),ids(B).filter(i=>lm.has(i)));
+ const ordem=[...new Set([...(mudouOrdem?ids(L):ids(R)),...ids(mudouOrdem?R:L)])].filter(i=>res.has(i));
+ return{pts:ordem.map(i=>res.get(i)),conf};
+}
+//</sync-merge>
+const SYK='visitaGO.sync';
+let sy={busy:false,again:false,timer:null,msg:'',pend:false};
+const syOn=()=>!!S.perfil&&S.sync!==false;
+function syEstado(){let o=null;try{o=JSON.parse(localStorage.getItem(SYK))}catch(e){}if(!o||o.perfil!=slug(S.perfil))o={perfil:slug(S.perfil),v:'',base:[],conf:[]};o.conf=(o.conf||[]).filter(c=>Date.now()-c.t<48*36e5).slice(-30);return o}
+function syGuarda(o){try{localStorage.setItem(SYK,JSON.stringify(o))}catch(e){}}
+const clone=x=>JSON.parse(JSON.stringify(x));
+// Leito vazio (recém-criado) só sincroniza quando tiver algum dado, senão o outro aparelho o apagaria na limpeza.
+const syLocal=()=>clone(S.pts.filter(p=>!p.ex&&!vazioP(p)));
+function sySt(m){sy.msg=m;document.querySelectorAll('.syst').forEach(e=>e.textContent=m)}
+function syAgendar(ms=1500){if(!syOn())return;clearTimeout(sy.timer);sy.timer=setTimeout(syAgora,ms)}
+const syURL=()=>PUB+padCode()+'/sync',syTopic=()=>padCode()+'/sync';
+// Não mexe na tela enquanto a pessoa digita ou está com um painel aberto naquele leito.
+const syOcupado=()=>{const a=document.activeElement;return!!(a&&a.matches&&a.matches('input:not([type=checkbox]):not([type=radio]),textarea,select'))||!!($('#egm')&&!$('#egm').hidden)||arr.on||!!prevRas};
+function syAplica(pts,conf,o){
+ const ant=cur(),antJ=ant&&JSON.stringify(ant),vaz=S.pts.filter(p=>!p.ex&&vazioP(p)&&!pts.find(x=>x.id==p.id));
+ S.pts=pts.map(normP).concat(vaz);
+ if(conf.length){conf.forEach(c=>{c.t=Date.now();c.id=c.k[0];c.k=c.k.slice(1)});o.conf=o.conf.concat(conf).slice(-30)}
+ syGuarda(o);if(S.cur&&!cur())S.cur=null;
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+ const p=cur(),y=scrollY;
+ if(p){if(JSON.stringify(p)!==antJ||conf.length){render();scrollTo(0,y)}}
+ else if(ant){render()}
+ else if(S.view=='leitos'){lista()}
+}
+async function syAgora(){
+ if(!syOn())return;if(sy.busy){sy.again=true;return}
+ sy.busy=true;clearTimeout(sy.timer);const perf=S.perfil;
+ try{
+  for(let i=0;i<5;i++){
+   const o=syEstado(),mine=syLocal();let rem;
+   if(!deq(mine,o.base)){
+    const txt=await cifrar({t:Date.now(),pts:mine},CHAVE,syTopic());
+    const r=await fetch(syURL(),{method:'PUT',body:JSON.stringify({base:o.v,txt})});
+    if(S.perfil!=perf)return;
+    if(r.ok){o.v=(await r.json()).v;o.base=mine;syGuarda(o);sy.pend=false;sySt('Sincronizado às '+hhmm()+' ✓');if(deq(syLocal(),mine))break;continue}
+    if(r.status!=409)throw new Error('erro '+r.status);
+    rem=await r.json();
+   }else{
+    const r=await fetch(syURL()+'?v='+encodeURIComponent(o.v),{cache:'no-store'});
+    if(S.perfil!=perf)return;
+    if(r.status==204){sy.pend=false;sySt('Sincronizado às '+hhmm()+' ✓');break}
+    if(!r.ok)throw new Error('erro '+r.status);
+    rem=await r.json();
+   }
+   let rp=[];if(rem.txt){try{rp=(await decifrar(rem.txt,CHAVE,syTopic())).pts.map(normP).map(clone)}catch(e){throw new Error('não consegui abrir os dados do outro aparelho')}}
+   if(S.perfil!=perf)return;
+   // Sem nada no servidor (primeira vez ou apagado após 30 dias sem uso): o que está aqui é tudo novo, nada é apagado.
+   const base=rem.txt?o.base:[],{pts,conf}=mergePts(base,syLocal(),rp);
+   const c=cur(),mc=c&&pts.find(x=>x.id==c.id);
+   if(syOcupado()&&(arr.on||c&&!deq(mc,clone(c)))){sy.pend=true;sySt('Tem mudança do outro aparelho: entra quando você sair do campo.');break}
+   o.v=rem.v;o.base=rp;syAplica(pts,conf,o);
+   if(deq(syLocal(),rp)){sySt('Sincronizado às '+hhmm()+' ✓');break}
+  }
+ }catch(e){sySt(navigator.onLine===false?'Sem internet: sincroniza quando a conexão voltar.':'Não sincronizou ('+(e.message||e)+'). Tento de novo sozinho.')}
+ finally{sy.busy=false;if(sy.again){sy.again=false;syAgendar(300)}}
+}
+setInterval(()=>{if(document.visibilityState=='visible')syAgora()},8000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')syAgora()});
+addEventListener('online',()=>syAgora());
+document.addEventListener('focusout',()=>{if(sy.pend)setTimeout(()=>{if(!syOcupado())syAgora()},400)});
+// Computador do hospital: sair apaga os leitos só deste aparelho (não apaga no celular) e desliga a sincronização aqui.
+function sySair(){S.sync=false;S.pts=[];S.cur=null;localStorage.removeItem(SYK);save();render()}
+function syLigar(on){S.sync=on;if(on){const o=syEstado();o.v='';o.base=[];syGuarda(o);save();syAgora()}else{save();sySt('Sincronização desligada neste aparelho.')}lista()}
+// Conflitos: mostra no leito o valor do outro aparelho, com botão para usar ele.
+function syRotulo(k){const[a,b]=k;if(a=='c'){const x=EXAME.find(e=>e.k==b)||PERG.find(e=>e.k==b);return x?x.l:b}if(a=='ed')return'Prévia editada: '+b;
+ const el=document.querySelector('[data-f="'+a+'"]'),lb=el&&el.closest('label');return lb?lb.firstChild.textContent.trim()||a:a}
+const syMostra=v=>{const t=typeof v=='string'?v:v==null?'(vazio)':JSON.stringify(v);return t.length>160?t.slice(0,160)+'…':t||'(vazio)'};
+function syConfHTML(p){const L=syEstado().conf.filter(c=>c.id==p.id);if(!L.length)return'';
+ return`<div class="al warn sycf"><b>Este leito foi mudado no celular e no computador ao mesmo tempo.</b> Ficou a versão deste aparelho; a outra está guardada aqui:${L.map((c,i)=>`<div style="margin-top:6px"><b>${esc(syRotulo(c.k))}</b>: ${esc(syMostra(c.other))} <button class="lk" data-sycf="${i}">Usar esta</button></div>`).join('')}<div style="margin-top:6px"><button class="lk" data-sycfok="1">Ok, manter como está</button></div></div>`}
+function syConfAcao(p,i){const o=syEstado(),L=o.conf.filter(c=>c.id==p.id);
+ if(i!=null){const c=L[i];if(c){let t=p;for(const k of c.k.slice(0,-1))t=t[k]=isObj(t[k])?t[k]:{};t[c.k[c.k.length-1]]=clone(c.other)}o.conf=o.conf.filter(x=>x!==c)}
+ else o.conf=o.conf.filter(x=>x.id!=p.id);
+ syGuarda(o);save();render()}
 function out(p){
  const docs=docsOf(p);
  const ev=$('#out');
@@ -961,7 +1066,7 @@ function out(p){
  const FT=faltando(p);
  const ftH=FT.length?`<div class="faltam"><b>Falta preencher ${FT.length} ${FT.length>1?'itens':'item'} da evolução</b><div>${FT.map(x=>`<button data-ir="${x.id}">${esc(x.l)}</button>`).join('')}</div></div>`:'<div class="faltam ok"><b>Todos os dados da evolução preenchidos ✓</b></div>';
  const atH=!at?'':at.ini?`<div class="atest"><small>Atestado · ${at.d} dias (${esc(at.m)})</small>${at.cid?`<small>CID: ${esc(at.cid)}</small>`:''}<div class="dts"><span><i>Início</i>${br(at.ini)}</span><span><i>Fim</i>${br(at.fim)}</span></div><small>${at.semAdm?'Sem data de admissão: usando a data '+(TIPOS[p.tipo].g=='cur'?'da curetagem':'do parto')+'. ':''}Conta o dia do início como 1º dia.</small></div>`:`<div class="atest"><small>Atestado · ${at.d} dias (${esc(at.m)})</small>${at.cid?`<small>CID: ${esc(at.cid)}</small>`:''}Preencha a data da admissão pra calcular as datas.</div>`;
- ev.innerHTML=ftH+atH+alertas(p).map(a=>`<div class="al ${a[0]}">${esc(a[1])}</div>`).join('')+`<div class="chips" style="margin-bottom:6px"><button class="cp" data-padnow="1">Mandar pro computador</button></div><p class="note padst" style="margin:0 0 16px">${esc(padMsg)}</p>`+'<div id="prevw"></div>';
+ ev.innerHTML=syConfHTML(p)+ftH+atH+alertas(p).map(a=>`<div class="al ${a[0]}">${esc(a[1])}</div>`).join('')+`<div class="chips" style="margin-bottom:6px"><button class="cp" data-padnow="1">Mandar pro computador</button></div><p class="note padst" style="margin:0 0 16px">${esc(padMsg)}</p>`+'<div id="prevw"></div>';
  ev.insertAdjacentHTML('beforeend',rxHTML(p));prevView(p);marcarFaltas(p);
  ev._docs=docs;
 }
@@ -1059,7 +1164,10 @@ document.addEventListener('click',e=>{
  else if(t.id=='add'){const n=novo();S.pts.push(n);S.cur=n.id;save();render()}
  else if(t.id=='back'){S.cur=null;colaMsg=null;limpar();save();render();if(S.padAuto!==false){clearTimeout(padTimer);padEnviar()}}
  else if(t.id=='del')arm(t,'Toque de novo',()=>{S.pts=S.pts.filter(x=>x.id!=S.cur);S.cur=null;save();render()});
- else if(t.id=='wipe')arm(t,S.pts.length&&!(S.relat>Date.now()-36e5)?'Sem relatório baixado. Toque de novo para apagar':'Toque de novo para apagar tudo',()=>{S={pts:[],cur:null,view:'leitos',sel:S.sel,pad:S.pad,padAuto:S.padAuto,perfis:S.perfis,perfil:S.perfil};clearTimeout(padTimer);save();render();padEnviar(true)});
+ else if(t.dataset.sycf!=null&&p)syConfAcao(p,+t.dataset.sycf);
+ else if(t.dataset.sycfok&&p)syConfAcao(p,null);
+ else if(t.id=='sysair')arm(t,'Toque de novo: apaga os leitos só deste aparelho',sySair);
+ else if(t.id=='wipe')arm(t,S.pts.length&&!(S.relat>Date.now()-36e5)?'Sem relatório baixado. Toque de novo para apagar':'Toque de novo para apagar tudo',()=>{S={pts:[],cur:null,view:'leitos',sel:S.sel,pad:S.pad,padAuto:S.padAuto,perfis:S.perfis,perfil:S.perfil,sync:S.sync};clearTimeout(padTimer);save();render();padEnviar(true)});
  else if(t.dataset.ck&&p){const k=t.dataset.ck,v=+t.dataset.v,o=p.c[k]||{};p.c[k]=o.s==v?{}:{s:v,t:o.t};save();check(p);out(p);if(v==2&&p.c[k].s==2){const i=$('#ct_'+k);if(i)i.focus()}}
  else if(t.id=='allok'&&p){itens(p).forEach(x=>{if(!cst(p,x.k))p.c[x.k]={s:1}});save();check(p);out(p)}
  else if(t.dataset.copy=='ps'&&p){copiar(t,passagem(p),$('#docps'))}
@@ -1102,10 +1210,12 @@ document.addEventListener('keydown',e=>{const el=e.target;if(!el.dataset||!el.da
  else if(e.key=='Enter'&&k>=0){e.preventDefault();acEscolhe(el,+bs[k].dataset.aci)}else if(e.key=='Escape')acFecha()});
 document.addEventListener('keydown',e=>{if(e.key=='Escape'&&$('#egm')&&!$('#egm').hidden)egFechar()});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.fin){const[id,k]=e.target.dataset.fin.split(':'),p=S.pts.find(x=>x.id==id);if(p){finK(p)[k]=e.target.checked;save();lista()}return}
- if(e.target.id=='padauto'){S.padAuto=e.target.checked;save();if(S.padAuto)padEnviar();else padSt('Automático desligado.')}});
+ if(e.target.id=='padauto'){S.padAuto=e.target.checked;save();if(S.padAuto)padEnviar();else padSt('Automático desligado.')}
+ if(e.target.id=='syauto')syLigar(e.target.checked)});
 document.addEventListener('change',e=>{if(e.target.tagName=='SELECT'||e.target.type=='checkbox'||e.target.type=='date'||e.target.type=='time')onIn(e)});
 setInterval(()=>{if(!cur()&&S.view=='leitos')lista()},60000);
-function start(d){S=d&&d.pts?d:load()||seed();if(!S.pts)S={pts:[],cur:null};S.pts=S.pts.map(x=>{const n=novo(x);if(n.pa&&!n.pas){const m=String(n.pa).match(/(\d{2,3})\D+(\d{2,3})/);if(m){n.pas=m[1];n.pad=m[2]}}if(!Array.isArray(n.paL))n.paL=[];paSync(n);n.q=U(n.q);n.l=U(n.l);return n});{const f=PERFIS.find(n=>slug(n)==slug(S.perfil));S.perfil=f||''}if(limpar())save();perfView();render()}
+function normP(x){const n=novo(x);if(n.pa&&!n.pas){const m=String(n.pa).match(/(\d{2,3})\D+(\d{2,3})/);if(m){n.pas=m[1];n.pad=m[2]}}if(!Array.isArray(n.paL))n.paL=[];paSync(n);n.q=U(n.q);n.l=U(n.l);return n}
+function start(d){S=d&&d.pts?d:load()||seed();if(!S.pts)S={pts:[],cur:null};S.pts=S.pts.map(normP);{const f=PERFIS.find(n=>slug(n)==slug(S.perfil));S.perfil=f||''}if(limpar())save();perfView();render();syAgora()}
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
