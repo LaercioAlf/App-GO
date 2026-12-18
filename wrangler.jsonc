@@ -2,5 +2,8 @@
 {
   "name": "vgo-ponte",
   "main": "ponte/worker.js",
-  "compatibility_date": "2026-12-01"
+  "compatibility_date": "2026-12-01",
+  // Caixa: guarda o último envio de cada perfil (Durable Object com SQLite, incluso no plano grátis).
+  "durable_objects": { "bindings": [{ "name": "CAIXA", "class_name": "Caixa" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Caixa"] }]
 }
