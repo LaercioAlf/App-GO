@@ -241,7 +241,8 @@ const PU=g=>g=='ces'||g=='pn'||g=='cur';
 const TIPOS={
  ces1:{nome:'1º DPO cesárea',titulo:'1º DPO DE CESAREA',g:'ces',alta:false,h:48},
  ces2:{nome:'2º DPO cesárea · alta',titulo:'2º DPO DE CESAREA',g:'ces',alta:true,h:48},
- pn1:{nome:'1º DPO parto normal · alta',titulo:'1º DIA POS OPERATORIO PARTO NORMAL',g:'pn',alta:true,h:24},
+ pn0:{nome:'Pós-parto normal imediato',titulo:'POS PARTO NORMAL IMEDIATO',g:'pn',alta:false,h:24},
+ pn1:{nome:'1 dia pós parto normal · alta',titulo:'1 DIA POS PARTO NORMAL',g:'pn',alta:true,h:24},
  cur1:{nome:'1º DPO curetagem · alta',titulo:'1º DPO DE CURETAGEM',g:'cur',alta:true,h:24},
  ab:{nome:'Aborto retido',g:'ab',alta:false},
  pielo:{nome:'Pielonefrite na gestação',g:'pielo',alta:false}
@@ -368,7 +369,7 @@ function corpo(p){
  else if(g=='pielo'){const ex=EXAME.filter(x=>inG(x,g)&&cst(p,x.k)==2).map(x=>U(p.c[x.k].t||x.a));
   t='PACIENTE SEGUE EM LEITO DE ENFERMARIA CLINICAMENTE E HEMODINAMICAMENTE ESTAVEL, '+(qx.length?'QUEIXANDO-SE DE '+qx.join(', '):'SEM QUEIXAS')+'.'+(ex.length?' AO EXAME: '+ex.join(', ')+'.':'')}
  else{
-  const pre={ces1:'PACIENTE SEGUE ESTAVEL EM LEITO DE ENFERMARIA, ',ces2:'PACIENTE ESTAVEL EM LEITO DE ENFERMARIA, ',pn1:'PACIENTE ESTAVEL, ',cur1:'PACIENTE ESTAVEL, '}[p.tipo];
+  const pre={ces1:'PACIENTE SEGUE ESTAVEL EM LEITO DE ENFERMARIA, ',ces2:'PACIENTE ESTAVEL EM LEITO DE ENFERMARIA, ',pn0:'PACIENTE ESTAVEL, ',pn1:'PACIENTE ESTAVEL, ',cur1:'PACIENTE ESTAVEL, '}[p.tipo];
   const geral=pre+egTxt(p)+', ATIVA E COLABORATIVA AO EXAME.';
   const Q=qx.length?'REFERE '+qx.join(', '):'SEM QUEIXAS';
   if(g=='cur')t=geral+'\n'+E('loq')+', '+Q+'.';
@@ -379,18 +380,19 @@ function corpo(p){
 }
 const COND={ces1:'ASSISTENCIA AO POS-OPERATORIO\nVIGILANCIA DE SANGRAMENTO\nSINTOMATICOS\nRETIRADA DE SV',
  ces2:'- ALTA MÉDICA\n- ENTREGO RECEITUARIO\n- EMITO ATESTADO DA GESTANTE\n- ORIENTO SOBRE CUIDADOS PUERPERAIS\n- SEGUIMENTO NA UBS',
+ pn0:'ASSISTENCIA AO POS PARTO\nVIGILANCIA DE SANGRAMENTO\nSINTOMATICOS',
  cur1:'- SEGUIMENTO EM UBS\n- ALTA HOSPITALAR\n- ATESTADO MEDICO\n- RECEITUARIO MEDICO'};
 COND.pn1=COND.ces2;
 const PLANO={ces:'- ALTA APOS 48H DO PARTO CESARIANO NA AUSENCIA DE INTERCORRENCIAS E ALTERACOES DOS EXAMES LABORATORIAIS POS PARTO.',
  pn:'- ALTA APOS 24H DO PARTO ESPONTANEO NA AUSENCIA DE INTERCORRENCIAS E ALTERACOES DOS EXAMES LABORATORIAIS POS PARTO.',
  cur:'- ALTA APOS 24H DA CURETAGEM NA AUSENCIA DE INTERCORRENCIAS E ALTERACOES DOS EXAMES LABORATORIAIS POS CURETAGEM.'};
 // Caixinhas de conduta: padrão do tipo (vêm marcadas) + opcionais (vêm desmarcadas). p.cd guarda só o que foi trocado.
-const CD_STD={ces1:COND.ces1.split('\n'),ces2:COND.ces2.split('\n').map(l=>l.replace(/^- /,'')),cur1:COND.cur1.split('\n').map(l=>l.replace(/^- /,'')),ab:['VIGILANCIA CLINICA, HEMODINAMICA E INFECCIOSA','VIDE PRESCRICAO'],pielo:['MONITORAMENTO DE SINAIS VITAIS','MANTENHO SINTOMATICOS']};CD_STD.pn1=CD_STD.ces2;
+const CD_STD={ces1:COND.ces1.split('\n'),pn0:COND.pn0.split('\n'),ces2:COND.ces2.split('\n').map(l=>l.replace(/^- /,'')),cur1:COND.cur1.split('\n').map(l=>l.replace(/^- /,'')),ab:['VIGILANCIA CLINICA, HEMODINAMICA E INFECCIOSA','VIDE PRESCRICAO'],pielo:['MONITORAMENTO DE SINAIS VITAIS','MANTENHO SINTOMATICOS']};CD_STD.pn1=CD_STD.ces2;
 // Para acrescentar uma caixinha opcional, coloque o texto nesta lista.
 const CD_OPC=['SOLICITO USTV'];
 const cdStd=p=>(TIPOS[p.tipo].alta&&p.semAlta?['VIDE PRESCRICAO']:CD_STD[p.tipo]).concat(antiDSim(p)?[CD_ANTID]:[]);
 const cdItens=p=>{const c=p.cd||{};return cdStd(p).map(t=>({t,on:c[t]!==false})).concat(CD_OPC.filter(t=>!cdStd(p).includes(t)).map(t=>({t,on:c[t]===true})))};
-const cdLinhas=p=>cdItens(p).filter(x=>x.on).map(x=>(p.tipo=='ces1'&&!p.semAlta&&CD_STD.ces1.includes(x.t)?'':'- ')+x.t);
+const cdLinhas=p=>cdItens(p).filter(x=>x.on).map(x=>((p.tipo=='ces1'||p.tipo=='pn0')&&CD_STD[p.tipo].includes(x.t)?'':'- ')+x.t);
 function cdView(p){const el=$('#cdv');if(!el)return;el.innerHTML=cdItens(p).map((x,i)=>`<label class="chip"><input type="checkbox" data-cd="${esc(x.t)}"${x.on?' checked':''}>${esc(x.t)}</label>`).join('')}
 function conduta(p){return cdLinhas(p).concat(condX(p)||[]).join('\n')}
 // USTV nos exames complementares: p.us={on,dt,laudo:1|2,m}
