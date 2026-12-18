@@ -727,7 +727,9 @@ function rxItens(p){
   if(U(p.atb))L.push({t:U(p.atb)+(atbDia(p)>0?' (D'+atbDia(p)+')':''),n:'Antibiótico'});
   U(p.emuso).split(/\/\/|\n|;/).map(x=>x.trim()).filter(Boolean).forEach(x=>L.push({t:x,n:'Em uso'}));
  }else{
-  if(analg)L.push(analg);
+  if(p.tipo=='pn0'){base=true;
+   L.push({t:'DIETA GERAL'},{t:'OCITOCINA 5UI (1 AMP) + SF 0,9% 500ML EV 12/12H'},analg||{t:'DIPIRONA 1G (2ML) + 18ML AD EV 6/6H'},{t:'CETOPROFENO 100MG + SF 0,9% 100ML EV 12/12H'},{t:'ONDANSETRONA 4MG (2ML) + SF 0,9% 100ML EV 8/8H SE NAUSEAS OU VOMITOS'},{t:'CUIDADOS GERAIS 6/6H'},{t:'CONTROLE DE SINAIS VITAIS 6/6H'});
+  }else if(analg)L.push(analg);
   if(p.aCef)L.push({t:'CLINDAMICINA 600MG + SF 0,9% 100ML EV 6/6H',n:'Alérgica a cefalosporina'},{t:'GENTAMICINA 5MG/KG/DOSE (80MG/2ML) + SF 0,9% 100ML EV 24/24H',n:'Alérgica a cefalosporina'});
  }
  const hb=parseFloat(String(p.hb).replace(',','.')),m=String(p.pa).match(/(\d{2,3})\D+(\d{2,3})/);
