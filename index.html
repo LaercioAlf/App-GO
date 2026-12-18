@@ -98,6 +98,10 @@ body.arrastando{overflow:hidden;touch-action:none}
 @media(min-width:900px){.edgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}.pgrid{grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr)}.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:4px}}
 .pane{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;background:var(--card)}
 .pane h3{font-size:19px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#check.ckfech h3{margin-bottom:0}
+.pane h3 .cktog{all:unset;cursor:pointer;font:inherit;font-size:19px;line-height:1.2;min-height:38px;flex:1 1 180px;-webkit-tap-highlight-color:transparent}
+.ckseta{color:var(--mut);display:inline-block;width:18px}
+.ckalt{display:inline-block;margin:4px 0 0 18px;font-size:13px;font-weight:600;color:#b45309;background:#fef3c7;border-radius:8px;padding:2px 8px}
 .pane h3 button{font-family:-apple-system,system-ui,sans-serif;font-size:14px;letter-spacing:0;min-height:38px}
 label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;color:var(--mut);margin-bottom:10px}
 input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);width:100%;font-weight:400}
@@ -609,7 +613,7 @@ function passagemAuto(p){
  if(outros.length)b('Outros achados',outros.join(', '));
  b('Exames',[usTxt(p),...U(p.labs).split('\n')].filter(x=>x.trim()).join(' | '));
  b('Conduta',conduta(p).split('\n').map(x=>x.replace(/^-\s*/,'').trim()).filter(Boolean).join('; '));
- const al=alertas(p).filter(a=>a[0]!='info'&&!/^Falta avaliar/.test(a[1])).map(a=>a[1]);if(al.length)L.push('- Atenção: '+al.join(' '));
+ const al=alertas(p).filter(a=>a[0]!='info').map(a=>a[1]);if(al.length)L.push('- Atenção: '+al.join(' '));
  return L.join('\n')}
 const PS_NOME='Passagem para o preceptor';
 const passagem=p=>(p.ed&&p.ed[PS_NOME])||passagemAuto(p);
@@ -770,8 +774,6 @@ function alertas(p){
  if(temG&&g=='ces'&&!gC)a.push(['warn','GPA: é cesárea, mas PC está 0.']);
  if(temG&&g=='pn'&&!gN)a.push(['warn','GPA: é parto normal, mas PN está 0.']);
  if(temG&&(g=='cur'||g=='ab')&&!gAb)a.push(['warn','GPA: é curetagem/aborto, mas A está 0.']);
- const pend=it.filter(x=>!cst(p,x.k));
- if(pend.length)a.push(['warn','Falta avaliar: '+pend.map(x=>x.l.toLowerCase()).join(', ')+'.']);
  /* campos faltando: ver faltando(p) */
  if(!PU(g)){const o=ig(p);if(o.dum||o.usg)a.push(['info','IG hoje: '+[o.dum?o.dum+' pela DUM':'',o.usg?o.usg+' pelo 1º USG':''].filter(Boolean).join(' · ')+'.']);
   if(g=='pielo'&&p.atbIni)a.push(['info','Antibiótico no D'+atbDia(p)+'.'])}
@@ -869,10 +871,14 @@ function form(p){
  ${txa('conduta','Conduta extra (uma por linha)',p)}
  <div class="chips" id="chipsS">${chipsS}</div></div>`;
 }
+// Checklist à beira do leito: recolhido por padrão (leito novo e ao abrir o app); estado só neste aparelho, não sincroniza.
+const ckAberto=new Set();
 function check(p){
- const g=TIPOS[p.tipo].g;
+ const g=TIPOS[p.tipo].g,ab=ckAberto.has(p.id);
  const row=x=>{const v=p.c[x.k]||{},s=v.s||0;return`<div class="row s${s}"><span class="lb">${x.l}</span><span class="seg"><button data-ck="${x.k}" data-v="1" class="${s==1?'on1':''}">Normal</button><button data-ck="${x.k}" data-v="2" class="${s==2?'on2':''}">Alterado</button></span>${s==2?`<input class="alt" data-ct="${x.k}" id="ct_${x.k}" value="${esc(v.t||x.a)}">`:''}</div>`};
- $('#check').innerHTML=`<h3>Checklist à beira do leito<button id="allok">Restantes normais</button></h3><p class="sub">Perguntar</p>${PERG.filter(x=>inG(x,g)).map(row).join('')}<p class="sub">Examinar</p>${EXAME.filter(x=>inG(x,g)).map(row).join('')}`;
+ const nAlt=itens(p).filter(x=>(p.c[x.k]||{}).s==2).length;
+ $('#check').className='pane'+(ab?'':' ckfech');
+ $('#check').innerHTML=`<h3><button id="cktog" class="cktog" aria-expanded="${ab}"><span class="ckseta">${ab?'▾':'▸'}</span>Checklist à beira do leito${nAlt?`<br><small class="ckalt">${nAlt} alterado${nAlt>1?'s':''}</small>`:''}</button><button id="allok">Restantes normais</button></h3>${ab?`<p class="sub">Perguntar</p>${PERG.filter(x=>inG(x,g)).map(row).join('')}<p class="sub">Examinar</p>${EXAME.filter(x=>inG(x,g)).map(row).join('')}`:''}`;
 }
 function docsAuto(p){const d=[['Evolução',evolucao(p)]];if(altaHoje(p))d.push(['Receita de alta (2 vias)',receita(p)],['Resumo de alta (2 vias)',resumo(p)]);return d}
 // Documento editado à mão na prévia (p.ed[nome]) substitui o automático, inclusive no que vai pro computador.
@@ -1179,6 +1185,7 @@ document.addEventListener('click',e=>{
  else if(t.id=='sysair')arm(t,'Toque de novo: apaga os leitos só deste aparelho',sySair);
  else if(t.id=='wipe')arm(t,S.pts.length&&!(S.relat>Date.now()-36e5)?'Sem relatório baixado. Toque de novo para apagar':'Toque de novo para apagar tudo',()=>{S={pts:[],cur:null,view:'leitos',sel:S.sel,pad:S.pad,padAuto:S.padAuto,perfis:S.perfis,perfil:S.perfil,sync:S.sync};clearTimeout(padTimer);save();render();padEnviar(true)});
  else if(t.dataset.ck&&p){const k=t.dataset.ck,v=+t.dataset.v,o=p.c[k]||{};p.c[k]=o.s==v?{}:{s:v,t:o.t};save();check(p);out(p);if(v==2&&p.c[k].s==2){const i=$('#ct_'+k);if(i)i.focus()}}
+ else if(t.closest('#cktog')&&p){ckAberto.has(p.id)?ckAberto.delete(p.id):ckAberto.add(p.id);check(p)}
  else if(t.id=='allok'&&p){itens(p).forEach(x=>{if(!cst(p,x.k))p.c[x.k]={s:1}});save();check(p);out(p)}
  else if(t.dataset.copy=='ps'&&p){copiar(t,passagem(p),$('#docps'))}
  else if(t.dataset.copy!=null){const d=$('#out')._docs||[],i=t.dataset.copy,txt=i=='all'?d.map(x=>x[1]).join('\n\n------------------------------\n\n'):d[+i][1];copiar(t,txt,$('#doc'+(i=='all'?0:i)))}
