@@ -147,8 +147,15 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
 .al.bad{background:var(--badbg);color:var(--bad);font-weight:600}
 .al.warn{background:var(--warnbg);color:var(--warn)}
 .al.info{background:var(--soft)}
-.cola summary{font-size:17px;font-weight:600;cursor:pointer;min-height:30px}
-.cola textarea{width:100%}
+.cola{padding:10px 12px}
+.cola textarea{width:100%;height:46px;min-height:46px;resize:none;overflow:hidden;transition:height .28s ease,box-shadow .28s ease;font-size:16px}
+.cola textarea:focus,.cola.tem textarea{height:190px;overflow:auto;box-shadow:0 0 0 3px var(--soft)}
+.cola .colbtn{display:none;margin-top:8px}.cola.tem .colbtn{display:flex}
+.cola .al{margin:8px 0 0}
+.dpoop{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;margin-top:8px;padding:12px;border-radius:12px;font-size:16px}
+.lnk{border:0;background:none;padding:0;min-height:0;color:var(--pri);text-decoration:underline;font:inherit;font-weight:600}
+.dpoop small{font-size:13px;font-weight:500;opacity:.8}
+.dpoop.sug{border-color:var(--pri);background:var(--soft)}
 .sug{margin-top:18px}
 .faltam{border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--badbg);color:var(--bad)}
 .faltam b{display:block;font-size:16px;margin-bottom:8px}
@@ -344,7 +351,7 @@ function dpo(p){if(!p.data)return null;const d=dDiff(p.data,ymd(new Date()));ret
 function dpoTxt(p){const d=dpo(p),h=horas(p),g=TIPOS[p.tipo].g;if(d===null)return'';
  const nome=d<0?'Data no futuro?':d==0?'POI':d+'º DPO';
  return nome+(h!==null&&h>=0?' · '+h+'h '+(g=='cur'?'da curetagem':'do parto'):'')}
-function autoTipo(p){const g=TIPOS[p.tipo].g,d=dpo(p);if(g!='ces'||d===null||d<0)return false;const t=d>=2?'ces2':'ces1';if(t==p.tipo)return false;p.tipo=t;return true}
+function autoTipo(p){const g=TIPOS[p.tipo].g,d=dpo(p);if(p.tipoFixo&&p.tipoFixo==ymd(new Date()))return false;if(g!='ces'||d===null||d<0)return false;const t=d>=2?'ces2':'ces1';if(t==p.tipo)return false;p.tipo=t;return true}
 const paTxt=p=>U(p.pa).replace(/\s*MMHG$/,'')||'___X___';
 const paAlta=(s,d)=>(+s>=140)||(+d>=90);
 function paHist(p){const l=(p.paL||[]).filter(x=>x.s&&x.d);if(!l.length)return'';
@@ -514,13 +521,25 @@ function lerEvo(txt,hoje){
 let colaMsg=null;
 const COLA_ESP={ces:['indicação','data do parto','hora','TS da mãe','sorologias','G/P/A','comorbidades','alergias'],pn:['data do parto','hora','TS da mãe','sorologias','G/P/A','comorbidades','alergias'],cur:['data da curetagem','hora','TS','sorologias','G/P/A','comorbidades','alergias'],ab:['data da admissão','TS','sorologias','G/P/A','comorbidades','alergias','HDA'],pielo:['TS','sorologias','G/P/A','comorbidades','alergias']};
 function colaAplica(p,txt){
- if(!String(txt||'').trim()){colaMsg={id:p.id,ok:false,t:'Cole a evolução no quadro antes de tocar em Preencher.'};return}
+ if(!String(txt||'').trim()){colaMsg={id:p.id,ok:false,t:'Cole a evolução no quadro antes de tocar em Preencher.'};return false}
  const r=lerEvo(txt),o=r.o,est=o.atbEst;delete o.atbEst;
- if(!r.g&&!r.lid.length){colaMsg={id:p.id,ok:false,t:'Não reconheci esse texto como uma evolução do app. Confira se colou a evolução inteira.'};return}
- Object.assign(p,o);delete p.ex;autoTipo(p);
- const g=TIPOS[p.tipo].g,falt=(COLA_ESP[g]||[]).filter(x=>!r.lid.includes(x));
- colaMsg={id:p.id,ok:true,t:(r.g?'Reconheci: <b>'+esc(TIPOS[p.tipo].nome)+'</b>. ':'Não achei o tipo: escolha abaixo. ')+'Preenchi: '+esc(r.lid.join(', '))+'.'+(falt.length?' Não achei: '+esc(falt.join(', '))+'.':'')+(est?' Confira o início do antibiótico: contei a evolução colada como de ontem.':'')+' Agora complete quarto, leito, PA de hoje e o exame do dia.'};
+ if(!r.g&&!r.lid.length){colaMsg={id:p.id,ok:false,t:'Não reconheci esse texto como uma evolução do app. Confira se colou a evolução inteira.'};return false}
+ delete p.tipoFixo;p.semAlta=false;Object.assign(p,o);delete p.ex;autoTipo(p);
+ colaMsg={id:p.id,ok:true,g:r.g,lid:r.lid,est};
+ return!!r.g&&dpoOpcoes(p).length>1;
 }
+function colaTexto(p,m){if(!m.ok)return esc(m.t);
+ const g=TIPOS[p.tipo].g,falt=(COLA_ESP[g]||[]).filter(x=>!m.lid.includes(x));
+ return(m.g?'Hoje: <b>'+esc(TIPOS[p.tipo].nome.replace(' · alta',''))+(TIPOS[p.tipo].alta?(p.semAlta?' · sem alta':' · alta'):'')+'</b>'+(dpoOpcoes(p).length>1?' <button class="lnk" data-dpoq="1">trocar</button>':'')+'. ':'Não achei o tipo: escolha abaixo. ')+'Preenchi: '+esc(m.lid.join(', '))+'.'+(falt.length?' Não achei: '+esc(falt.join(', '))+'.':'')+(m.est?' Confira o início do antibiótico: contei a evolução colada como de ontem.':'')+' Agora complete quarto, leito, PA de hoje e o exame do dia.'}
+// Ao colar: pergunta que dia é hoje para a paciente. Opções = tipos do mesmo grupo; tipos de alta também na versão "sem alta".
+function dpoOpcoes(p){const g=TIPOS[p.tipo].g,L=[];Object.entries(TIPOS).filter(([k,t])=>t.g==g).forEach(([k,t])=>{if(t.alta){L.push({k,sa:false,n:t.nome.replace(' · alta',''),d:'Alta hoje'});L.push({k,sa:true,n:t.nome.replace(' · alta',''),d:'Sem alta hoje (continua internada)'})}else L.push({k,sa:false,n:t.nome,d:t.h?'Continua internada (alta após '+t.h+'h)':''})});return L}
+function dpoSug(p){const d=dpo(p),g=TIPOS[p.tipo].g;if(d===null||d<0)return{k:p.tipo,sa:false};
+ if(g=='ces')return{k:d>=2?'ces2':'ces1',sa:d>2};if(g=='pn')return{k:d>=1?'pn1':'pn0',sa:d>1};return{k:p.tipo,sa:false}}
+function dpoAbrir(p){const m=sheet(),L=dpoOpcoes(p),s=dpoSug(p),h=horas(p),cur=TIPOS[p.tipo].g=='cur';
+ const info=p.data?'Pela data '+(cur?'da curetagem':'do parto')+' ('+dm(p.data)+(p.hora?' às '+p.hora:'')+'), hoje é <b>'+esc(dpoTxt(p).split(' · ')[0])+'</b>'+(h!==null&&h>=0?' ('+h+'h)':'')+'.':'Não achei a data '+(cur?'da curetagem':'do parto')+'.';
+ m.innerHTML=`<div class="egbox" role="dialog" aria-modal="true" aria-labelledby="dpoh"><h3 id="dpoh">Que dia é hoje para ela?</h3><p class="sub" style="margin:0">${info} A evolução, a conduta, o plano e a prescrição mudam conforme o que você escolher.</p>${L.map((o,i)=>`<button class="dpoop${o.k==s.k&&o.sa==s.sa?' sug':''}" data-dpo="${i}"><span>${esc(o.n)}${o.k==s.k&&o.sa==s.sa?' · sugerido':''}</span>${o.d?`<small>${esc(o.d)}</small>`:''}</button>`).join('')}</div>`;
+ m.hidden=false}
+function dpoEscolhe(p,i){const o=dpoOpcoes(p)[i];if(!o)return;p.tipo=o.k;p.semAlta=o.sa;p.tipoFixo=ymd(new Date());delete p.ex;egFechar();save();render()}
 const R={
  cefa:'CEFALEXINA 500MG --------------------- 28 COMPRIMIDOS\nTOMAR 01 COMPRIMIDO VIA ORAL DE 6/6 HORAS (06:00; 12:00, 18:00, 00:00) POR 07 DIAS.',
  clinda:'CLINDAMICINA 300MG  ------------------------------------- 14 COMPRIMIDOS\nTOMAR 01 COMPRIMIDO, VIA ORAL, DE 12/12 HORAS (08:00; 20:00) POR 7 DIAS.',
@@ -854,7 +873,7 @@ function form(p){
  const gest=pu?'':`<div class="g3">${dat('dum','DUM',p)}${dat('usgData','Data do 1º USG',p)}${fld('usgIg','IG no 1º USG (ex.: 7S6D)',p)}</div>`;
  const extra=g=='ab'?'<div class="al warn" style="margin-top:6px">Lembrete: copie a HDA do atendimento inicial (ficha da porta) aqui. Ela entra na evolução.</div>'+txa('hda','HDA do atendimento inicial (copiar da ficha)',p,3):g=='pielo'?`<div class="g2">${fld('atb','Antibiótico (ex.: CEFTRIAXONA 2G/D)',p)}${dat('atbIni','Início do antibiótico',p)}</div>${fld('emuso','Outras medicações em uso',p)}`:pu?`<div class="g2">${fld('atb','Antibiótico em uso (se tiver)',p)}${dat('atbIni','Início do antibiótico',p)}</div>`:'';
  const cm=colaMsg&&colaMsg.id==p.id?colaMsg:null;
- $('#form').innerHTML=`<details class="pane cola"${vazioP(p)||cm?' open':''}><summary>Colar evolução anterior</summary><p class="hint" style="margin:10px 0">Cole a evolução de ontem (de qualquer modelo do app) e eu preencho os dados da paciente.</p><textarea id="colta" rows="4" placeholder="Cole a evolução aqui"></textarea><div class="chips"><button class="cp" id="colok">Preencher</button></div>${cm?`<div class="al ${cm.ok?'info':'warn'}" id="colmsg" style="margin-top:10px">${cm.t}</div>`:''}</details>
+ $('#form').innerHTML=`<div class="pane cola"><textarea id="colta" rows="1" placeholder="📋 Colar evolução anterior" aria-label="Colar evolução anterior"></textarea><div class="colbtn"><button class="cp" id="colok">Preencher</button></div>${cm?`<div class="al ${cm.ok?'info':'warn'}" id="colmsg">${colaTexto(p,cm)}</div>`:''}</div>
  <div class="pane"><h3>Leito</h3><div class="g3">${fld('q','Quarto',p).replace('<input','<input autocapitalize="characters"')}${fld('l','Leito',p).replace('<input','<input autocapitalize="characters"')}<label class="w2">Tipo<select data-f="tipo" id="f_tipo">${Object.entries(TIPOS).map(([k,t])=>`<option value="${k}"${k==p.tipo?' selected':''}>${t.nome}</option>`).join('')}</select></label></div>${datas}</div>
  <div class="pane"><h3>Dados do prontuário</h3>${g=='ces'?acFld('ind','Indicação da cesárea',p,'Toque para escolher ou digite (nome ou CID)'):''}
  <div class="g3 g3fix">${tsSel('ts',g=='ces'||g=='pn'?'TS mãe':'TS',p)}${fld('vdrl','VDRL',p)}${fld('hiv','HIV',p)}</div>${g=='ces'||g=='pn'?`<div class="g3 g3fix">${tsSel('tsRN','TS bebê',p)}<p class="hint w2" style="grid-column:2/-1;margin:22px 0 10px">Mãe Rh negativo e bebê Rh positivo: imunoglobulina anti-D até 72h.</p></div>`:''}
@@ -1154,7 +1173,9 @@ document.addEventListener('click',e=>{
   if(b.dataset.usx){usCancela(p);return}}}
  const t=e.target.closest('button');if(!t)return;
  if(t.dataset.padnow){save();clearTimeout(padTimer);padEnviar();return}
- if(t.id=='colok'&&cur()){const p=cur();colaAplica(p,$('#colta').value);save();render();return}
+ if(t.id=='colok'&&cur()){const p=cur(),q=colaAplica(p,$('#colta').value);save();render();if(q)dpoAbrir(p);return}
+ if(t.dataset.dpoq&&cur()){dpoAbrir(cur());return}
+ if(t.dataset.dpo!=null&&cur()){dpoEscolhe(cur(),+t.dataset.dpo);return}
  if(t.id=='paadd'&&cur()){const p=cur();(p.paL=p.paL||[]).push({dt:ymd(new Date()),h:'',s:'',d:''});save();paExtView(p);const i=$('#pl'+(p.paL.length-1)+'h');if(i)i.focus();return}
  if(t.dataset.padel!=null&&cur()){const p=cur();p.paL.splice(+t.dataset.padel,1);save();paExtView(p);out(p);return}
  if(t.id=='perfbtn'){const m=$('#perfmenu');perfView();m.hidden=!m.hidden;return}
@@ -1208,6 +1229,7 @@ function onIn(e){
  save();out(p);
 }
 document.addEventListener('input',onIn);
+document.addEventListener('input',e=>{if(e.target.id=='colta')e.target.parentNode.classList.toggle('tem',!!e.target.value.trim())});
 // Lista de CIDs com busca: abre ao tocar no campo, filtra pelo nome ou código, toque na opção para escolher.
 const semAc=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 function acMostra(el){const box=el.parentNode.querySelector('.acl');if(!box)return;const L=AC[el.dataset.ac]||[],q=semAc(el.value).replace(/[.\-]/g,' ').trim();
