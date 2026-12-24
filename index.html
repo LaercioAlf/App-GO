@@ -138,6 +138,8 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
 .ckg .chip{font-size:14px;padding:8px 12px;text-transform:uppercase}
 .ckg .chip:has(input:checked){background:var(--okbg);border-color:var(--ok);color:var(--ink)}
 .ckg .chip input{accent-color:var(--ok)}
+.cdg{margin:0 0 4px}.cdgt{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut,#666);margin:6px 0 4px}.cdg .ckg{margin-bottom:6px}.cdg .chip{text-transform:none;font-size:14px;padding:6px 10px}
+.psplano{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.psplano h4{font-size:15px;margin:0 0 2px}.psplano textarea{font-size:15px}
 .ustx{margin:0 0 10px;font-size:14px;line-height:1.4;text-align:left;font-weight:500;min-height:0;padding:8px 10px;width:100%;background:var(--okbg);border-color:var(--ok);white-space:pre-wrap}
 .egbox label.opt{flex-direction:row;align-items:flex-start;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0 0;font-weight:500;font-size:14px;line-height:1.35}
 .egbox label.opt input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--pri)}
@@ -278,6 +280,7 @@ const PERG=[
  {k:'lomb',l:'Dor lombar',g:'pielo',a:'DOR EM DORSO'},
  {k:'sang',l:'Sangramento aumentado',g:'ces pn cur',a:'SANGRAMENTO VAGINAL AUMENTADO'},
  {k:'absang',l:'Sangramento vaginal',g:'ab',a:'POUCO SANGRAMENTO VAGINAL'},
+ {k:'elim',l:'Eliminação de material (restos, coágulos)',g:'ab',a:'ELIMINACAO DE RESTOS OVULARES/COAGULOS',b1:'Não',b2:'Sim'},
  {k:'febq',l:'Febre / calafrios',g:'pielo',a:'FEBRE E CALAFRIOS'},
  {k:'disu',l:'Disúria / polaciúria',g:'pielo',a:'DISURIA'},
  {k:'cef',l:'Cefaleia, visão turva, epigastralgia',g:'ces pn cur pielo',a:'CEFALEIA'},
@@ -300,7 +303,7 @@ const queixas=p=>{const g=TIPOS[p.tipo].g;return PERG.filter(x=>inG(x,g)&&cst(p,
 let S={pts:[],cur:null,view:'leitos',sel:{}};
 function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return null}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof padAgendar=='function')padAgendar();if(typeof syAgendar=='function')syAgendar()}
-function novo(o){return Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),q:'',l:'',tipo:'ces1',data:'',hora:'',ind:'',ts:'',vdrl:'NR',hiv:'NR',tsRN:'',alta17:false,gpa:'',comorb:'NEGA',alerg:'NEGA',gG:'',gPC:'',gPN:'',gA:'',adm:'',atDias:'',pas:'',pad:'',paL:[],aDip:false,aAmox:false,aCef:false,rx:{},anemia:false,rafia:false,natimorto:false,semAlta:false,pa:'',hb:'',labs:'',outros:'',conduta:'',dum:'',usgData:'',usgIg:'',hda:'',misoN:'',misoH:'',tax:'',bcf:'',atb:'',atbIni:'',emuso:'',curta:false,c:{}},o||{})}
+function novo(o){return Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),q:'',l:'',tipo:'ces1',data:'',hora:'',ind:'',ts:'',vdrl:'NR',hiv:'NR',tsRN:'',alta17:false,gpa:'',comorb:'NEGA',alerg:'NEGA',gG:'',gPC:'',gPN:'',gA:'',adm:'',atDias:'',pas:'',pad:'',paL:[],aDip:false,aAmox:false,aCef:false,rx:{},anemia:false,rafia:false,natimorto:false,semAlta:false,pa:'',hb:'',labs:'',outros:'',conduta:'',dum:'',usgData:'',usgIg:'',hda:'',misoN:'',misoH:'',misoInt:'6',tax:'',bcf:'',atb:'',atbIni:'',emuso:'',curta:false,c:{}},o||{})}
 const temLetra=x=>/[A-Za-zÀ-ÿ]/.test(String(x||''));
 const rotulo=p=>'Q'+(p.q||'?')+' · '+(temLetra(p.l)?U(p.l):'L'+(p.l||'?'));
 function faltando(p){
@@ -403,10 +406,22 @@ const PLANO={ces:'- ALTA APOS 48H DO PARTO CESARIANO NA AUSENCIA DE INTERCORRENC
 const CD_STD={ces1:COND.ces1.split('\n'),pn0:COND.pn0.split('\n'),ces2:COND.ces2.split('\n').map(l=>l.replace(/^- /,'')),cur1:COND.cur1.split('\n').map(l=>l.replace(/^- /,'')),ab:['VIGILANCIA CLINICA, HEMODINAMICA E INFECCIOSA','VIDE PRESCRICAO'],pielo:['MONITORAMENTO DE SINAIS VITAIS','MANTENHO SINTOMATICOS']};CD_STD.pn1=CD_STD.ces2;
 // Para acrescentar uma caixinha opcional, coloque o texto nesta lista.
 const CD_OPC=['SOLICITO USTV'];
+// Aborto retido: plano em grupos [rótulo da caixinha, texto que entra na conduta]. Também aparece na passagem para anotar o que o preceptor decidir.
+const CD_AB=[['Esvaziamento',[['Nova dose de miso','NOVA DOSE DE MISOPROSTOL'],['Suspender miso','SUSPENDO MISOPROSTOL'],['Aguardar dilatação','AGUARDO DILATACAO PARA CURETAGEM'],['Curetagem','CURETAGEM UTERINA'],['AMIU','AMIU'],['Aguardar expulsão','CONDUTA EXPECTANTE, AGUARDO EXPULSAO ESPONTANEA']]],
+ ['Exames',[['USTV','SOLICITO USTV'],['Hemograma','SOLICITO HEMOGRAMA'],['Beta-hCG','SOLICITO BETA-HCG'],['TS e Coombs indireto','SOLICITO TIPAGEM SANGUINEA E COOMBS INDIRETO'],['Coagulograma','SOLICITO COAGULOGRAMA']]],
+ ['Medicações',[['Miso 4 cp 4/4h','PRESCREVO MISOPROSTOL 800MCG (4 CP DE 200MCG) VV 4/4H'],['Miso 4 cp 6/6h','PRESCREVO MISOPROSTOL 800MCG (4 CP DE 200MCG) VV 6/6H'],['Ocitocina','PRESCREVO OCITOCINA'],['Metilergometrina','PRESCREVO METILERGOMETRINA'],['Escopolamina','PRESCREVO ESCOPOLAMINA'],['Analgesia','PRESCREVO ANALGESIA'],['Ondansetrona','PRESCREVO ONDANSETRONA'],['Antibiótico','PRESCREVO ANTIBIOTICOTERAPIA'],['Anti-D','PRESCREVO IMUNOGLOBULINA ANTI-D 300MCG IM'],['Sulfato ferroso','PRESCREVO SULFATO FERROSO']]],
+ ['Desfecho',[['Manter internada','MANTENHO INTERNACAO'],['Alta','ALTA HOSPITALAR'],['Alta após esvaziamento','ALTA APOS ESVAZIAMENTO UTERINO COMPLETO'],['Reavaliar','REAVALIACAO APOS ESVAZIAMENTO']]]];
+const CD_ABT=CD_AB.flatMap(g=>g[1].map(x=>x[1])),cdRot=t=>{for(const g of CD_AB)for(const x of g[1])if(x[1]==t)return x[0];return t};
+const cdOpc=p=>p.tipo=='ab'?CD_ABT:CD_OPC;
 const cdStd=p=>(TIPOS[p.tipo].alta&&p.semAlta?['VIDE PRESCRICAO']:CD_STD[p.tipo]).concat(antiDSim(p)?[CD_ANTID]:[]);
-const cdItens=p=>{const c=p.cd||{};return cdStd(p).map(t=>({t,on:c[t]!==false})).concat(CD_OPC.filter(t=>!cdStd(p).includes(t)).map(t=>({t,on:c[t]===true})))};
+const cdItens=p=>{const c=p.cd||{};return cdStd(p).map(t=>({t,on:c[t]!==false})).concat(cdOpc(p).filter(t=>!cdStd(p).includes(t)).map(t=>({t,on:c[t]===true})))};
 const cdLinhas=p=>cdItens(p).filter(x=>x.on).map(x=>((p.tipo=='ces1'||p.tipo=='pn0')&&CD_STD[p.tipo].includes(x.t)?'':'- ')+x.t);
-function cdView(p){const el=$('#cdv');if(!el)return;el.innerHTML=cdItens(p).map((x,i)=>`<label class="chip"><input type="checkbox" data-cd="${esc(x.t)}"${x.on?' checked':''}>${esc(x.t)}</label>`).join('')}
+const cdChip=(p,x,at)=>`<label class="chip"><input type="checkbox" ${at}="${esc(x.t)}"${x.on?' checked':''}>${esc(p.tipo=='ab'?cdRot(x.t):x.t)}</label>`;
+// Aborto retido: caixinhas em grupos (padrão do tipo primeiro). at = atributo do clique (data-cd no leito, data-pcd na passagem).
+function cdHTML(p,at){const it=cdItens(p);if(p.tipo!='ab')return it.map(x=>cdChip(p,x,at)).join('');
+ const std=it.filter(x=>!CD_ABT.includes(x.t));
+ return`<div class="cdg"><p class="cdgt">Sempre</p><div class="ckg">${std.map(x=>cdChip(p,x,at)).join('')}</div></div>`+CD_AB.map(([n,l])=>`<div class="cdg"><p class="cdgt">${n}</p><div class="ckg">${l.map(([r,t])=>cdChip(p,it.find(x=>x.t==t),at)).join('')}</div></div>`).join('')}
+function cdView(p){const el=$('#cdv');if(!el)return;el.className=p.tipo=='ab'?'cdab':'ckg';el.innerHTML=cdHTML(p,'data-cd')}
 function conduta(p){return cdLinhas(p).concat(condX(p)||[]).join('\n')}
 // USTV nos exames complementares: p.us={on,dt,laudo:1|2,m}
 const US_LAUDO={1:'RESTOS OVULARES NA CAVIDADE UTERINA COM ESPESSURA DE CERCA DE ',2:'A CAVIDADE UTERINA ENCONTRA-SE PARCIALMENTE PREENCHIDA POR CONTEUDO HETEROGENEO, PREDOMINANTEMENTE HIPERECOGENICO, MEDINDO '};
@@ -426,7 +441,7 @@ function cabecalho(p){
 }
 function evAb(p){
  const o=ig(p),x=condX(p);
- if(p.curta){const L=['EVOLUCAO ABORTO RETIDO:','','PACIENTE EM ENFERMARIA, AGUARDANDO DILATACAO PARA CURETAGEM, BEG, COLABORATIVA','EXAME FISICO: TV: '+ph(p,'tv'),'CD: MANTENHO PRESCRICAO'];L.push(...cdItens(p).filter(o=>o.on&&CD_OPC.includes(o.t)).map(o=>'- '+o.t));if(x)L.push(x);return L.join('\n')}
+ if(p.curta){const L=['EVOLUCAO ABORTO RETIDO:','','PACIENTE EM ENFERMARIA, AGUARDANDO DILATACAO PARA CURETAGEM, BEG, COLABORATIVA','EXAME FISICO: TV: '+ph(p,'tv'),'CD: MANTENHO PRESCRICAO'];L.push(...cdItens(p).filter(o=>o.on&&cdOpc(p).includes(o.t)).map(o=>'- '+o.t));if(x)L.push(x);return L.join('\n')}
  const igs=[p.dum?'IG(DUM):'+(o.dum||'___')+';':'',p.usgData||p.usgIg?'IG(1°USG:'+br(p.usgData)+':'+U(p.usgIg)+'):'+(o.usg||'___')+';':''].filter(Boolean).join(' ');
  const L=['EVOLUCAO MEDICA - ABORTO RETIDO','','#ADMISSAO HRJL: '+br(p.data),'#TS: '+(U(p.ts)||'___'),'#VDRL: '+(U(p.vdrl)||'NR')+'                                             HIV: '+(U(p.hiv)||'NR'),'#COMORBIDADES: '+(U(p.comorb)||'NEGA')+'                    ALERGIAS: '+alergTxt(p),'#'+(gpaTxt(p))+'                                                '+igs,'','#HDA: '+U(p.hda),'','#EVOLUCAO MEDICA DIARIA: '+corpo(p),'PA '+paTxt(p)+'MMHG'+paHist(p),'','EF:','- AO TOQUE VAGINAL: '+ph(p,'tv')];
  const lb=labsG(p);if(lb)L.push('','#EXAMES COMPLEMENTARES',lb);
@@ -612,11 +627,13 @@ const psExames=p=>labsG(p).split('\n').filter(x=>x.trim()).join(' | ');
 const psConduta=p=>conduta(p).split('\n').map(x=>x.replace(/^-\s*/,'').trim()).filter(Boolean).join('; ');
 const psIG=o=>[o.dum?o.dum+' PELA DUM':'',o.usg?o.usg+' PELO 1º USG':''].filter(Boolean).join(' / ');
 // Misoprostol no aborto retido: doses feitas (p.misoN) e hora da última (p.misoH); a próxima é 6h depois.
-function misoTxt(p){const n=parseInt(p.misoN,10),h=String(p.misoH||'').trim();
- if(!(n>0)&&!h)return'MISOPROSTOL 800MCG VV 6/6H · INFORMAR QUANTAS DOSES JÁ FEZ E A HORA DA ÚLTIMA';
- let t='MISOPROSTOL 800MCG VV 6/6H'+(n>0?' · '+n+'ª DOSE FEITA':'');
- if(h){t+=(n>0?' ÀS ':' · ÚLTIMA DOSE ÀS ')+h;const m=h.match(/^(\d{1,2}):(\d{2})/);if(m)t+=' · PRÓXIMA ÀS '+pad((+m[1]+6)%24)+':'+m[2]}
+const misoI=p=>p.misoInt=='4'?4:6,misoBase=p=>'MISOPROSTOL 800MCG (4 CP DE 200MCG) VV '+misoI(p)+'/'+misoI(p)+'H';
+function misoTxt(p){const n=parseInt(p.misoN,10),h=String(p.misoH||'').trim(),i=misoI(p);
+ if(!(n>0)&&!h)return misoBase(p)+' · INFORMAR QUANTAS DOSES JÁ FEZ E A HORA DA ÚLTIMA';
+ let t=misoBase(p)+(n>0?' · '+n+'ª DOSE FEITA':'');
+ if(h){t+=(n>0?' ÀS ':' · ÚLTIMA DOSE ÀS ')+h;const m=h.match(/^(\d{1,2}):(\d{2})/);if(m)t+=' · PRÓXIMA ÀS '+pad((+m[1]+i)%24)+':'+m[2]}
  return t}
+function elimTxt(p,na){const s=cst(p,'elim');if(!s){na.push('ELIMINAÇÃO DE MATERIAL');return''}return s==1?'SEM ELIMINAÇÃO DE MATERIAL':U(p.c.elim.t||'ELIMINAÇÃO DE RESTOS OVULARES/COÁGULOS')}
 // Aborto retido: história curta na ordem em que se fala ao preceptor (quem é, por que internou, como está o esvaziamento, como está hoje, plano).
 function passagemAb(p){
  const o=ig(p),L=[],b=(r,t)=>{if(t)L.push('- '+r+': '+t)},na=[];
@@ -626,14 +643,14 @@ function passagemAb(p){
  b('Tipagem e sorologias',(U(p.ts)||'TS ?')+(rhNeg(p.ts)?' (RH NEGATIVO: IMUNOGLOBULINA ANTI-D 300MCG IM ATÉ 72H APÓS O ESVAZIAMENTO)':'')+' · VDRL '+(U(p.vdrl)||'NR')+' · HIV '+(U(p.hiv)||'NR'));
  b('Antecedentes','COMORBIDADES: '+(U(p.comorb)||'NEGA')+' · ALERGIAS: '+alergTxt(p));
  b('Por que internou (HDA)',U(p.hda).replace(/\s*\n\s*/g,' ')||'FALTA COPIAR DA FICHA DO ATENDIMENTO INICIAL');
- b('Esvaziamento',misoTxt(p)+(p.curta?' · AGUARDANDO DILATAÇÃO PARA CURETAGEM':''));
+ b('Esvaziamento',[misoTxt(p),elimTxt(p,na),p.curta&&!cdItens(p).some(x=>x.on&&/AGUARDO DILATACAO/.test(x.t))?'AGUARDANDO DILATAÇÃO PARA CURETAGEM':''].filter(Boolean).join(' · '));
  const q=[['abdor','NEGA DOR'],['absang','SEM SANGRAMENTO VAGINAL'],['nau','NEGA NÁUSEAS E VÔMITOS']].map(([k,n])=>{const s=cst(p,k);if(!s){na.push(PERG.find(x=>x.k==k).l.toUpperCase());return''}return s==1?n:U(p.c[k].t||PERG.find(x=>x.k==k).a)}).filter(Boolean);
  b('Queixas',q.join(' · '));
  const fe=cst(p,'febre'),tv=cst(p,'tv');if(!fe)na.push('TEMPERATURA');if(!tv)na.push('TOQUE VAGINAL');
  b('Exame',[U(p.eg)?egTxt(p):'',fe==1?'AFEBRIL':fe==2?U(p.c.febre.t||'FEBRIL'):'','PA '+paTxt(p)+' MMHG'+(paAlta(p.pas,p.pad)?' (ALTERADA)':'')+(paHist(p)?' (OUTRAS: '+paHist(p).replace('\nOUTRAS AFERICOES DE PA: ','')+')':''),tv?'TOQUE: '+ph(p,'tv'):'',U(p.outros)].filter(Boolean).join(' · '));
  b('Exames',psExames(p));
  if(na.length)b('Não avaliado',na.join(', '));
- b('Conduta',psConduta(p));
+ {const c=conduta(p).split('\n').map(x=>x.replace(/^-\s*/,'').trim()).filter(Boolean);if(c.length)L.push('- Plano / conduta:',...c.map(x=>'   · '+x))}
  const al=alertas(p).filter(a=>a[0]!='info'&&!/^Aborto retido: copie|^Mãe Rh negativo: programar/.test(a[1])).map(a=>a[1]);if(al.length)L.push('- Atenção: '+al.join(' '));
  return L.join('\n')}
 function passagemAuto(p){
@@ -667,8 +684,13 @@ function passagemAuto(p){
 const PS_NOME='Passagem para o preceptor';
 const passagem=p=>(p.ed&&p.ed[PS_NOME])||passagemAuto(p);
 const passTodos=()=>ordenados().map(passagem).join('\n\n');
-function passAbrir(id){const m=sheet(),n=S.pts.length,p=id&&S.pts.find(x=>x.id==id);
- m.innerHTML=`<div class="egbox" role="dialog" aria-modal="true" aria-labelledby="psh"><h3 id="psh">Passagem para o preceptor</h3><p class="note" style="margin:0 0 8px">${p?esc(rotulo(p)):n+' paciente'+(n>1?'s':'')+', na ordem da tela de leitos.'}</p><textarea id="psta" readonly rows="14" style="text-transform:none;font:13.5px/1.45 ui-monospace,Menlo,monospace">${esc(p?passagem(p):passTodos())}</textarea><div class="egbtns"><button class="cp" data-pscp="${p?esc(p.id):'1'}">Copiar${p?'':' tudo'}</button><button data-egx="1">Fechar</button></div></div>`;
+// Plano do preceptor na tela da passagem (aborto retido): as mesmas caixinhas da conduta, para marcar enquanto ele fala.
+function psPlanoHTML(p){return`<div class="psplano"><h4>Plano do preceptor</h4><p class="note" style="margin:0 0 6px">Marque o que ele decidir. Entra na conduta da evolução e nesta passagem.${p.ed&&p.ed[PS_NOME]?' <b>Esta passagem foi editada à mão na prévia: o texto acima não muda.</b>':''}</p><div id="pscd">${cdHTML(p,'data-pcd')}</div><label>Outra conduta (uma por linha)<textarea data-pcx="1" id="pscx" rows="2">${esc(p.conduta)}</textarea></label></div>`}
+function psPlanoMudou(p){save();const t=$('#psta');if(t)t.value=passagem(p);if(cur()===p){cdView(p);const c=$('#f_conduta');if(c&&c!==document.activeElement)c.value=p.conduta||'';out(p)}}
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset.pcd==null)return;const p=S.pts.find(x=>x.id==$('#egm').dataset.pid);if(!p)return;const t=el.dataset.pcd,std=cdStd(p).includes(t);p.cd=p.cd||{};if(el.checked==std)delete p.cd[t];else p.cd[t]=el.checked;delete p.ex;psPlanoMudou(p)});
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset.pcx==null)return;const p=S.pts.find(x=>x.id==$('#egm').dataset.pid);if(!p)return;p.conduta=el.value;delete p.ex;psPlanoMudou(p)});
+function passAbrir(id){const m=sheet(),n=S.pts.length,p=id&&S.pts.find(x=>x.id==id);m.dataset.pid=p?p.id:'';
+ m.innerHTML=`<div class="egbox" role="dialog" aria-modal="true" aria-labelledby="psh"><h3 id="psh">Passagem para o preceptor</h3><p class="note" style="margin:0 0 8px">${p?esc(rotulo(p)):n+' paciente'+(n>1?'s':'')+', na ordem da tela de leitos.'}</p><textarea id="psta" readonly rows="14" style="text-transform:none;font:13.5px/1.45 ui-monospace,Menlo,monospace">${esc(p?passagem(p):passTodos())}</textarea>${p&&p.tipo=='ab'?psPlanoHTML(p):''}<div class="egbtns"><button class="cp" data-pscp="${p?esc(p.id):'1'}">Copiar${p?'':' tudo'}</button><button data-egx="1">Fechar</button></div></div>`;
  m.hidden=false}
 
 const P=[
@@ -860,7 +882,7 @@ function rxItens(p){
  const g=TIPOS[p.tipo].g,L=[];let base=false;
  const analg=p.aDip?{t:'PARACETAMOL 1G EV 8/8H OU TRAMADOL 100MG + SF 0,9% 100ML EV 12/12H',n:'Alérgica a dipirona: substitui a dipirona'}:null;
  if(g=='ab'){base=true;
-  L.push({t:'MISOPROSTOL 200MCG, 4 CP VIA VAGINAL DE 6/6H'},analg||{t:'DIPIRONA EV SE NECESSARIO',n:'Ou escopolamina + dipirona, ou só escopolamina'},{t:'ONDANSETRONA 8MG (4ML) + SF 0,9% 100ML EV 8/8H SE NECESSARIO'},{t:'SF 0,9% 12/12H'},{t:'CUIDADOS GERAIS 6/6H'},{t:'CONTROLE DE SINAIS VITAIS 6/6H'});
+  L.push({t:'MISOPROSTOL 200MCG, 4 CP VIA VAGINAL DE '+misoI(p)+'/'+misoI(p)+'H'},analg||{t:'DIPIRONA EV SE NECESSARIO',n:'Ou escopolamina + dipirona, ou só escopolamina'},{t:'ONDANSETRONA 8MG (4ML) + SF 0,9% 100ML EV 8/8H SE NECESSARIO'},{t:'SF 0,9% 12/12H'},{t:'CUIDADOS GERAIS 6/6H'},{t:'CONTROLE DE SINAIS VITAIS 6/6H'});
  }else if(g=='pielo'){
   if(U(p.atb))L.push({t:U(p.atb)+(atbDia(p)>0?' (D'+atbDia(p)+')':''),n:'Antibiótico'});
   U(p.emuso).split(/\/\/|\n|;/).map(x=>x.trim()).filter(Boolean).forEach(x=>L.push({t:x,n:'Em uso'}));
@@ -901,7 +923,7 @@ function form(p){
  const datas=pu?`<div class="g2">${dat('data','Data '+(g=='cur'?'da curetagem':'do parto'),p)}<label>Hora<input type="time" data-f="hora" id="f_hora" value="${esc(p.hora)}"></label></div><div class="dpo" id="dpov"></div><div class="g2" style="margin-top:10px">${dat('adm','Data da admissão',p)}${g!='pielo'?fld('atDias','Dias de atestado',p).replace('<input','<input inputmode="numeric" placeholder="'+((atestado(p)||{}).d||'')+' (padrão)"'):''}</div>${atCid}`:`<div class="g2">${dat('data','Data da admissão',p)}${g!='pielo'?fld('atDias','Dias de atestado',p).replace('<input','<input inputmode="numeric" placeholder="'+((atestado(p)||{}).d||'')+' (padrão)"'):''}</div>`;
  const chipsS=chipsHTML(p);const _u=[T.alta?chk('semAlta','Sem alta hoje',p):'',pu?chk('anemia','Anemia: Noripurum EV',p):'',g=='ab'?chk('curta','Evolução curta (aguardando dilatação)',p):''].join('');
  const gest=pu?'':`<div class="g3">${dat('dum','DUM',p)}${dat('usgData','Data do 1º USG',p)}${fld('usgIg','IG no 1º USG (ex.: 7S6D)',p)}</div>`;
- const extra=g=='ab'?'<div class="al warn" style="margin-top:6px">Lembrete: copie a HDA do atendimento inicial (ficha da porta) aqui. Ela entra na evolução.</div>'+txa('hda','HDA do atendimento inicial (copiar da ficha)',p,3)+`<div class="g2"><label>Misoprostol: doses já feitas<input type="number" inputmode="numeric" min="0" max="20" data-f="misoN" id="f_misoN" value="${esc(p.misoN)}"></label><label>Hora da última dose<input type="time" data-f="misoH" id="f_misoH" value="${esc(p.misoH)}"></label></div><p class="hint">Entra na passagem para o preceptor, com a hora da próxima dose.</p>`:g=='pielo'?`<div class="g2">${fld('atb','Antibiótico (ex.: CEFTRIAXONA 2G/D)',p)}${dat('atbIni','Início do antibiótico',p)}</div>${fld('emuso','Outras medicações em uso',p)}`:pu?`<div class="g2">${fld('atb','Antibiótico em uso (se tiver)',p)}${dat('atbIni','Início do antibiótico',p)}</div>`:'';
+ const extra=g=='ab'?'<div class="al warn" style="margin-top:6px">Lembrete: copie a HDA do atendimento inicial (ficha da porta) aqui. Ela entra na evolução.</div>'+txa('hda','HDA do atendimento inicial (copiar da ficha)',p,3)+`<div class="g2"><label>Misoprostol: doses já feitas<input type="number" inputmode="numeric" min="0" max="20" data-f="misoN" id="f_misoN" value="${esc(p.misoN)}"></label><label>Hora da última dose<input type="time" data-f="misoH" id="f_misoH" value="${esc(p.misoH)}"></label></div><label>Misoprostol (4 cp de 200mcg VV) a cada<select data-f="misoInt" id="f_misoInt"><option value="4"${p.misoInt=='4'?' selected':''}>4/4h</option><option value="6"${p.misoInt!='4'?' selected':''}>6/6h</option></select></label><p class="hint">Entra na passagem para o preceptor, com a hora da próxima dose.</p>`:g=='pielo'?`<div class="g2">${fld('atb','Antibiótico (ex.: CEFTRIAXONA 2G/D)',p)}${dat('atbIni','Início do antibiótico',p)}</div>${fld('emuso','Outras medicações em uso',p)}`:pu?`<div class="g2">${fld('atb','Antibiótico em uso (se tiver)',p)}${dat('atbIni','Início do antibiótico',p)}</div>`:'';
  const cm=colaMsg&&colaMsg.id==p.id?colaMsg:null;
  $('#form').innerHTML=`<div class="pane cola"><textarea id="colta" rows="1" placeholder="📋 Colar evolução anterior" aria-label="Colar evolução anterior"></textarea><div class="colbtn"><button class="cp" id="colok">Preencher</button></div>${cm?`<div class="al ${cm.ok?'info':'warn'}" id="colmsg">${colaTexto(p,cm)}</div>`:''}</div>
  <div class="pane"><h3>Leito</h3><div class="g3">${fld('q','Quarto',p).replace('<input','<input autocapitalize="characters"')}${fld('l','Leito',p).replace('<input','<input autocapitalize="characters"')}<label class="w2">Tipo<select data-f="tipo" id="f_tipo">${Object.entries(TIPOS).map(([k,t])=>`<option value="${k}"${k==p.tipo?' selected':''}>${t.nome}</option>`).join('')}</select></label></div>${datas}</div>
@@ -924,7 +946,7 @@ function form(p){
 const ckAberto=new Set();
 function check(p){
  const g=TIPOS[p.tipo].g,ab=ckAberto.has(p.id);
- const row=x=>{const v=p.c[x.k]||{},s=v.s||0;return`<div class="row s${s}"><span class="lb">${x.l}</span><span class="seg"><button data-ck="${x.k}" data-v="1" class="${s==1?'on1':''}">Normal</button><button data-ck="${x.k}" data-v="2" class="${s==2?'on2':''}">Alterado</button></span>${s==2?`<input class="alt" data-ct="${x.k}" id="ct_${x.k}" value="${esc(v.t||x.a)}">`:''}</div>`};
+ const row=x=>{const v=p.c[x.k]||{},s=v.s||0;return`<div class="row s${s}"><span class="lb">${x.l}</span><span class="seg"><button data-ck="${x.k}" data-v="1" class="${s==1?'on1':''}">${x.b1||'Normal'}</button><button data-ck="${x.k}" data-v="2" class="${s==2?'on2':''}">${x.b2||'Alterado'}</button></span>${s==2?`<input class="alt" data-ct="${x.k}" id="ct_${x.k}" value="${esc(v.t||x.a)}">`:''}</div>`};
  const nAlt=itens(p).filter(x=>(p.c[x.k]||{}).s==2).length;
  $('#check').className='pane'+(ab?'':' ckfech');
  $('#check').innerHTML=`<h3><button id="cktog" class="cktog" aria-expanded="${ab}"><span class="ckseta">${ab?'▾':'▸'}</span>Checklist à beira do leito${nAlt?`<br><small class="ckalt">${nAlt} alterado${nAlt>1?'s':''}</small>`:''}</button><button id="allok">Restantes normais</button></h3>${ab?`<p class="sub">Perguntar</p>${PERG.filter(x=>inG(x,g)).map(row).join('')}<p class="sub">Examinar</p>${EXAME.filter(x=>inG(x,g)).map(row).join('')}`:''}`;
