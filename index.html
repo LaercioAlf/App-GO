@@ -604,9 +604,9 @@ const atBox=a=>`<div class="atest"><small>Atestado · ${a.d} dias (${esc(a.m)})<
 // Passagem de caso para o preceptor: resumo falado, um bloco por paciente.
 const PROC={ces:'CESÁREA',pn:'PARTO NORMAL',cur:'CURETAGEM',ab:'ABORTO RETIDO',pielo:'PIELONEFRITE NA GESTAÇÃO'};
 // Roteiro dos preceptores (PASSAR CASO NA GO). Item não avaliado aparece como "NÃO AVALIADO".
-const PS_N={mama:'PRESENTE (EXPRESSÃO MAMILAR POSITIVA)',per:'ÍNTEGRO',ut:'CONTRAÍDO NA ALTURA DA CICATRIZ UMBILICAL',fo:'LIMPA E SECA, SEM SINAIS DE INFECÇÃO OU DEISCÊNCIA',loq:'FISIOLÓGICOS',edema:'SEM EDEMA',cef:'NEGA CEFALEIA, ESCOTOMAS, DIPLOPIA E AMAUROSE',dieta:'COME BEM',diu:'URINA',flat:'FLATOS / EVACUAÇÃO PRESENTES',deamb:'DEAMBULA'};
+const PS_N={mama:'COLOSTRO PRESENTE (EXPRESSÃO MAMILAR POSITIVA)',ut:'CONTRAÍDO NA ALTURA DA CICATRIZ UMBILICAL',fo:'LIMPA E SECA, SEM SINAIS DE INFECÇÃO OU DEISCÊNCIA',loq:'FISIOLÓGICOS',edema:'SEM EDEMA',cef:'NEGA CEFALEIA, ESCOTOMAS, DIPLOPIA E AMAUROSE',dieta:'COME BEM',diu:'URINA',flat:'FLATOS / EVACUAÇÃO PRESENTES',deamb:'DEAMBULA'};
 function psIt(p,k){const g=TIPOS[p.tipo].g,x=EXAME.concat(PERG).find(e=>e.k==k);if(!x||!inG(x,g))return null;const s=cst(p,k);
- if(s==1)return k=='per'&&p.rafia?'RAFIA SEM SINAIS DE INFECÇÃO OU DEISCÊNCIA':PS_N[k]||x.n;if(s==2){const t=U(p.c[k].t||x.a);return k=='cef'&&t=='CEFALEIA'?'CEFALEIA (DESCREVER LOCAL, DURAÇÃO, INTENSIDADE, QUALIDADE: APERTO/PULSÁTIL, ESCOTOMAS, DIPLOPIA, AMAUROSE)':t}return'NÃO AVALIADO'}
+ if(s==1)return PS_N[k]||x.n;if(s==2){const t=U(p.c[k].t||x.a);return k=='cef'&&t=='CEFALEIA'?'CEFALEIA (DESCREVER LOCAL, DURAÇÃO, INTENSIDADE, QUALIDADE: APERTO/PULSÁTIL, ESCOTOMAS, DIPLOPIA, AMAUROSE)':t}return'NÃO AVALIADO'}
 const psNA=v=>v=='NÃO AVALIADO';
 const psExames=p=>labsG(p).split('\n').filter(x=>x.trim()).join(' | ');
 const psConduta=p=>conduta(p).split('\n').map(x=>x.replace(/^-\s*/,'').trim()).filter(Boolean).join('; ');
@@ -637,30 +637,32 @@ function passagemAb(p){
  const al=alertas(p).filter(a=>a[0]!='info'&&!/^Aborto retido: copie|^Mãe Rh negativo: programar/.test(a[1])).map(a=>a[1]);if(al.length)L.push('- Atenção: '+al.join(' '));
  return L.join('\n')}
 function passagemAuto(p){
- const T=TIPOS[p.tipo],g=T.g,pu=PU(g),o=ig(p),L=[],na=[],b=(r,t)=>{if(t)L.push('- '+r+': '+t)},it=(r,k)=>{const v=psIt(p,k);if(psNA(v))na.push(r.toUpperCase());else b(r,v)};
+ const T=TIPOS[p.tipo],g=T.g,pu=PU(g),o=ig(p),L=[],b=(r,t)=>{if(t)L.push('- '+r+': '+t)},it=(r,k)=>b(r,psIt(p,k));
  if(g=='ab')return passagemAb(p);
- const sit=altaHoje(p)?'ALTA HOJE'+(p.alta17?' ÀS 17H':' (MANHÃ)'):T.alta&&p.semAlta?'SEM ALTA HOJE':'FICA INTERNADA';
- if(pu){const d=dpo(p),dt=d===null?PROC[g]+' (SEM DATA)':d<0?PROC[g]+' (DATA NO FUTURO?)':g=='pn'?(d==0?'PUERPÉRIO IMEDIATO DE PARTO NORMAL':d+'º DIA PÓS-PARTO NORMAL'):(d==0?'POI':d+'º DPO')+' DE '+PROC[g];L.push(rotulo(p)+' · '+dt+' · '+sit)}
- else{L.push(rotulo(p)+' · '+sit);const di=p.data?dDiff(p.data,ymd(new Date()))+1:0;b('Dia',PROC[g]+' · INTERNAÇÃO '+(p.data?br(p.data):'SEM DATA')+(di>0?' (D'+di+')':'')+(psIG(o)?' · IG '+psIG(o):''))}
+ const sit=altaHoje(p)?'ALTA HOJE'+(p.alta17?' ÀS 17H':' (MANHÃ)'):T.alta&&p.semAlta?'SEM ALTA HOJE':'INTERNADA';
+ L.push(rotulo(p)+' · '+sit);
+ const d=dpo(p),dt=d===null?'':d<0?'DATA NO FUTURO?':d==0?'POI':d+'º DPO';
+ if(pu)b('Dia',(dt?dt+' DE ':'')+(g=='cur'?'CURETAGEM':PROC[g])+(p.data?' ('+br(p.data)+')':''));
+ else{const di=p.data?dDiff(p.data,ymd(new Date()))+1:0;b('Dia',PROC[g]+' · INTERNAÇÃO '+(p.data?br(p.data):'SEM DATA')+(di>0?' (D'+di+')':'')+(o.dum||o.usg?' · IG '+[o.dum?o.dum+' DUM':'',o.usg?o.usg+' 1º USG':''].filter(Boolean).join(' / '):''))}
  if(g=='ces')b('Indicação',U(p.ind)||'NÃO PREENCHIDA');
  if(pu){const h=horas(p);b(g=='cur'?'Data e hora da curetagem':'Data e hora do parto',(p.data?br(p.data):'SEM DATA')+(p.hora?' ÀS '+p.hora:'')+(h!==null&&h>=0?' ('+h+'H)':'')+(p.natimorto?' · NATIMORTO':'')+(g=='pn'&&p.rafia?' · RAFIA DE LACERAÇÃO':''))}
- {const ad=antiD(p);b('Tipagem sanguínea',(g=='ces'||g=='pn'?'MÃE '+(U(p.ts)||'?')+' / BEBÊ '+(U(p.tsRN)||'?'):(U(p.ts)||'?'))+(ad&&ad.s===1?' (ANTI-D 300MCG IM ATÉ 72H: '+U(ad.por)+')':ad&&ad.s=='rn'?' (MÃE RH NEGATIVO: FALTA O TS DO BEBÊ PARA DECIDIR O ANTI-D)':ad&&ad.s===0?' (SEM INDICAÇÃO DE ANTI-D)':''))}
+ b('Tipagem sanguínea',g=='ces'||g=='pn'?'MÃE '+(U(p.ts)||'?')+' / BEBÊ '+(U(p.tsRN)||'?'):(U(p.ts)||'?'));
  b('Sorologias','VDRL '+(U(p.vdrl)||'NR')+' · HIV '+(U(p.hiv)||'NR'));
  b('GPCA',gpaTxt(p));
  b('Comorbidades',U(p.comorb)||'NEGA');
  b('Alergias',alergTxt(p));
- it('Colostro','mama');it('Útero','ut');it('Cicatriz de cesárea','fo');it('Períneo','per');it('Lóquios','loq');it('Edema de membros','edema');
+ if(g=='ab')b('HDA',U(p.hda)||'FALTA COPIAR DA FICHA DO ATENDIMENTO INICIAL');
+ it('Colostro','mama');it('Útero','ut');it('Cicatriz de cesárea','fo');it('Períneo','per');it('Lóquios','loq');it('Edema de membros','edema');it('Toque vaginal','tv');
  b('PA',paTxt(p)+' MMHG'+(paAlta(p.pas,p.pad)?' (ALTERADA)':'')+(paHist(p)?' · OUTRAS: '+paHist(p).replace('\nOUTRAS AFERICOES DE PA: ',''):''));
  it('Cefaleia','cef');
- if(pu){const q=[['Come','dieta'],['Urina','diu'],['Evacua / flatos','flat'],['Deambula','deamb']].map(([r,k])=>{const v=psIt(p,k);if(!v)return'';if(psNA(v)){na.push(r.toUpperCase());return''}return v==PS_N[k]?v:r+': '+v}).filter(Boolean);if(q.length)b('Come, urina, evacua, deambula',q.join(' · '))}
+ if(pu){const q=[['Come','dieta'],['Urina','diu'],['Evacua / flatos','flat'],['Deambula','deamb']].map(([r,k])=>{const v=psIt(p,k);return !v?'':v==PS_N[k]?v:r+': '+v}).filter(Boolean);if(q.length)b('Come, urina, evacua, deambula',q.join(' · '))}
+ const atb=U(p.atb);b('Situações especiais',atb?'EM USO DE ATB: '+atb+(atbDia(p)>0?' (D'+atbDia(p)+')':' (INFORMAR HÁ QUANTOS DIAS)'):'');
+ if(g=='pielo'&&U(p.emuso))b('Em uso',U(p.emuso));
  const outros=[U(p.eg)?egTxt(p):'',...PERG.filter(x=>inG(x,g)&&!['cef','dieta','diu','flat','deamb'].includes(x.k)&&cst(p,x.k)==2).map(x=>U(p.c[x.k].t||x.a)),...EXAME.filter(x=>inG(x,g)&&['febre','gio','du'].includes(x.k)&&cst(p,x.k)==2).map(x=>U(p.c[x.k].t||x.a)),U(p.outros)].filter(Boolean);
  if(outros.length)b('Outros achados',outros.join(', '));
- b('Exames',psExames(p));
- if(na.length)b('Não avaliado',na.join(', '));
- const atb=U(p.atb);b('Situações especiais',[atb?'EM USO DE ATB: '+atb+(atbDia(p)>0?' (D'+atbDia(p)+')':' (INFORMAR HÁ QUANTOS DIAS)'):'',pu&&p.anemia?'ANEMIA: NORIPURUM EV':''].filter(Boolean).join(' · '));
- if(g=='pielo'&&U(p.emuso))b('Em uso',U(p.emuso));
- b('Conduta',psConduta(p));
- const al=alertas(p).filter(a=>a[0]!='info'&&!/^GPA:|^Hoje ainda é o POI|^Mãe Rh negativo|^Mãe e bebê Rh/.test(a[1])).map(a=>a[1]);if(al.length)L.push('- Atenção: '+al.join(' '));
+ b('Exames',[usTxt(p),...U(p.labs).split('\n')].filter(x=>x.trim()).join(' | '));
+ b('Conduta',conduta(p).split('\n').map(x=>x.replace(/^-\s*/,'').trim()).filter(Boolean).join('; '));
+ const al=alertas(p).filter(a=>a[0]!='info').map(a=>a[1]);if(al.length)L.push('- Atenção: '+al.join(' '));
  return L.join('\n')}
 const PS_NOME='Passagem para o preceptor';
 const passagem=p=>(p.ed&&p.ed[PS_NOME])||passagemAuto(p);
