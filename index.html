@@ -407,15 +407,17 @@ const CD_STD={ces1:COND.ces1.split('\n'),pn0:COND.pn0.split('\n'),ces2:COND.ces2
 // Para acrescentar uma caixinha opcional, coloque o texto nesta lista.
 const CD_OPC=['SOLICITO USTV'];
 // Aborto retido: plano em grupos [rótulo da caixinha, texto que entra na conduta]. Também aparece na passagem para anotar o que o preceptor decidir.
-const CD_AB=[['Esvaziamento',[['Nova dose de miso','NOVA DOSE DE MISOPROSTOL'],['Suspender miso','SUSPENDO MISOPROSTOL'],['Aguardar dilatação','AGUARDO DILATACAO PARA CURETAGEM'],['Curetagem','CURETAGEM UTERINA'],['AMIU','AMIU'],['Aguardar expulsão','CONDUTA EXPECTANTE, AGUARDO EXPULSAO ESPONTANEA']]],
+const CD_AB=[['Esvaziamento',[['Manter miso','MANTENHO MISOPROSTOL'],['Suspender miso','SUSPENDO MISOPROSTOL'],['Aguardar dilatação','AGUARDO DILATACAO PARA CURETAGEM'],['Curetagem','CURETAGEM UTERINA'],['AMIU','AMIU'],['Aguardar expulsão','CONDUTA EXPECTANTE, AGUARDO EXPULSAO ESPONTANEA']]],
  ['Exames',[['USTV','SOLICITO USTV'],['Hemograma','SOLICITO HEMOGRAMA'],['Beta-hCG','SOLICITO BETA-HCG'],['TS e Coombs indireto','SOLICITO TIPAGEM SANGUINEA E COOMBS INDIRETO'],['Coagulograma','SOLICITO COAGULOGRAMA']]],
- ['Medicações',[['Miso 4 cp 4/4h','PRESCREVO MISOPROSTOL 800MCG (4 CP DE 200MCG) VV 4/4H'],['Miso 4 cp 6/6h','PRESCREVO MISOPROSTOL 800MCG (4 CP DE 200MCG) VV 6/6H'],['Ocitocina','PRESCREVO OCITOCINA'],['Metilergometrina','PRESCREVO METILERGOMETRINA'],['Escopolamina','PRESCREVO ESCOPOLAMINA'],['Analgesia','PRESCREVO ANALGESIA'],['Ondansetrona','PRESCREVO ONDANSETRONA'],['Antibiótico','PRESCREVO ANTIBIOTICOTERAPIA'],['Anti-D','PRESCREVO IMUNOGLOBULINA ANTI-D 300MCG IM'],['Sulfato ferroso','PRESCREVO SULFATO FERROSO']]],
+ ['Medicações',[['Ocitocina','PRESCREVO OCITOCINA'],['Metilergometrina','PRESCREVO METILERGOMETRINA'],['Escopolamina','PRESCREVO ESCOPOLAMINA'],['Analgesia','PRESCREVO ANALGESIA'],['Ondansetrona','PRESCREVO ONDANSETRONA'],['Antibiótico','PRESCREVO ANTIBIOTICOTERAPIA'],['Anti-D','PRESCREVO IMUNOGLOBULINA ANTI-D 300MCG IM'],['Sulfato ferroso','PRESCREVO SULFATO FERROSO']]],
  ['Desfecho',[['Manter internada','MANTENHO INTERNACAO'],['Alta','ALTA HOSPITALAR'],['Alta após esvaziamento','ALTA APOS ESVAZIAMENTO UTERINO COMPLETO'],['Reavaliar','REAVALIACAO APOS ESVAZIAMENTO']]]];
 const CD_ABT=CD_AB.flatMap(g=>g[1].map(x=>x[1])),cdRot=t=>{for(const g of CD_AB)for(const x of g[1])if(x[1]==t)return x[0];return t};
 const cdOpc=p=>p.tipo=='ab'?CD_ABT:CD_OPC;
 const cdStd=p=>(TIPOS[p.tipo].alta&&p.semAlta?['VIDE PRESCRICAO']:CD_STD[p.tipo]).concat(antiDSim(p)?[CD_ANTID]:[]);
 const cdItens=p=>{const c=p.cd||{};return cdStd(p).map(t=>({t,on:c[t]!==false})).concat(cdOpc(p).filter(t=>!cdStd(p).includes(t)).map(t=>({t,on:c[t]===true})))};
-const cdLinhas=p=>cdItens(p).filter(x=>x.on).map(x=>((p.tipo=='ces1'||p.tipo=='pn0')&&CD_STD[p.tipo].includes(x.t)?'':'- ')+x.t);
+// "Manter miso" guarda a chave fixa e escreve a dose com o intervalo escolhido na ficha (4/4h ou 6/6h).
+const cdTxt=(p,t)=>p.tipo=='ab'&&t=='MANTENHO MISOPROSTOL'?'MANTENHO '+misoBase(p):t;
+const cdLinhas=p=>cdItens(p).filter(x=>x.on).map(x=>((p.tipo=='ces1'||p.tipo=='pn0')&&CD_STD[p.tipo].includes(x.t)?'':'- ')+cdTxt(p,x.t));
 const cdChip=(p,x,at)=>`<label class="chip"><input type="checkbox" ${at}="${esc(x.t)}"${x.on?' checked':''}>${esc(p.tipo=='ab'?cdRot(x.t):x.t)}</label>`;
 // Aborto retido: caixinhas em grupos (padrão do tipo primeiro). at = atributo do clique (data-cd no leito, data-pcd na passagem).
 function cdHTML(p,at){const it=cdItens(p);if(p.tipo!='ab')return it.map(x=>cdChip(p,x,at)).join('');
@@ -441,7 +443,7 @@ function cabecalho(p){
 }
 function evAb(p){
  const o=ig(p),x=condX(p);
- if(p.curta){const L=['EVOLUCAO ABORTO RETIDO:','','PACIENTE EM ENFERMARIA, AGUARDANDO DILATACAO PARA CURETAGEM, BEG, COLABORATIVA','EXAME FISICO: TV: '+ph(p,'tv'),'CD: MANTENHO PRESCRICAO'];L.push(...cdItens(p).filter(o=>o.on&&cdOpc(p).includes(o.t)).map(o=>'- '+o.t));if(x)L.push(x);return L.join('\n')}
+ if(p.curta){const L=['EVOLUCAO ABORTO RETIDO:','','PACIENTE EM ENFERMARIA, AGUARDANDO DILATACAO PARA CURETAGEM, BEG, COLABORATIVA','EXAME FISICO: TV: '+ph(p,'tv'),'CD: MANTENHO PRESCRICAO'];L.push(...cdItens(p).filter(o=>o.on&&cdOpc(p).includes(o.t)).map(o=>'- '+cdTxt(p,o.t)));if(x)L.push(x);return L.join('\n')}
  const igs=[p.dum?'IG(DUM):'+(o.dum||'___')+';':'',p.usgData||p.usgIg?'IG(1°USG:'+br(p.usgData)+':'+U(p.usgIg)+'):'+(o.usg||'___')+';':''].filter(Boolean).join(' ');
  const L=['EVOLUCAO MEDICA - ABORTO RETIDO','','#ADMISSAO HRJL: '+br(p.data),'#TS: '+(U(p.ts)||'___'),'#VDRL: '+(U(p.vdrl)||'NR')+'                                             HIV: '+(U(p.hiv)||'NR'),'#COMORBIDADES: '+(U(p.comorb)||'NEGA')+'                    ALERGIAS: '+alergTxt(p),'#'+(gpaTxt(p))+'                                                '+igs,'','#HDA: '+U(p.hda),'','#EVOLUCAO MEDICA DIARIA: '+corpo(p),'PA '+paTxt(p)+'MMHG'+paHist(p),'','EF:','- AO TOQUE VAGINAL: '+ph(p,'tv')];
  const lb=labsG(p);if(lb)L.push('','#EXAMES COMPLEMENTARES',lb);
