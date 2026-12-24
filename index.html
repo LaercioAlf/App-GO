@@ -138,7 +138,7 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
 .ckg .chip{font-size:14px;padding:8px 12px;text-transform:uppercase}
 .ckg .chip:has(input:checked){background:var(--okbg);border-color:var(--ok);color:var(--ink)}
 .ckg .chip input{accent-color:var(--ok)}
-.cdg{margin:0 0 4px}.cdgt{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut,#666);margin:6px 0 4px}.cdg .ckg{margin-bottom:6px}.cdg .chip{text-transform:none;font-size:14px;padding:6px 10px}
+.cdg{margin:0 0 4px}.cdgt{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut,#666);margin:6px 0 4px}.cdg .ckg{margin-bottom:6px}.cdout{margin:0 0 8px}.cdout textarea{text-transform:uppercase;font-size:15px}.cdg .chip{text-transform:none;font-size:14px;padding:6px 10px}
 .psplano{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.psplano h4{font-size:15px;margin:0 0 2px}.psplano textarea{font-size:15px}
 .ustx{margin:0 0 10px;font-size:14px;line-height:1.4;text-align:left;font-weight:500;min-height:0;padding:8px 10px;width:100%;background:var(--okbg);border-color:var(--ok);white-space:pre-wrap}
 .egbox label.opt{flex-direction:row;align-items:flex-start;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0 0;font-weight:500;font-size:14px;line-height:1.35}
@@ -303,7 +303,7 @@ const queixas=p=>{const g=TIPOS[p.tipo].g;return PERG.filter(x=>inG(x,g)&&cst(p,
 let S={pts:[],cur:null,view:'leitos',sel:{}};
 function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return null}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof padAgendar=='function')padAgendar();if(typeof syAgendar=='function')syAgendar()}
-function novo(o){return Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),q:'',l:'',tipo:'ces1',data:'',hora:'',ind:'',ts:'',vdrl:'NR',hiv:'NR',tsRN:'',alta17:false,gpa:'',comorb:'NEGA',alerg:'NEGA',gG:'',gPC:'',gPN:'',gA:'',adm:'',atDias:'',pas:'',pad:'',paL:[],aDip:false,aAmox:false,aCef:false,rx:{},anemia:false,rafia:false,natimorto:false,semAlta:false,pa:'',hb:'',labs:'',outros:'',conduta:'',dum:'',usgData:'',usgIg:'',hda:'',misoN:'',misoH:'',misoInt:'6',tax:'',bcf:'',atb:'',atbIni:'',emuso:'',curta:false,c:{}},o||{})}
+function novo(o){return Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),q:'',l:'',tipo:'ces1',data:'',hora:'',ind:'',ts:'',vdrl:'NR',hiv:'NR',tsRN:'',alta17:false,gpa:'',comorb:'NEGA',alerg:'NEGA',gG:'',gPC:'',gPN:'',gA:'',adm:'',atDias:'',pas:'',pad:'',paL:[],aDip:false,aAmox:false,aCef:false,rx:{},anemia:false,rafia:false,natimorto:false,semAlta:false,pa:'',hb:'',labs:'',outros:'',conduta:'',dum:'',usgData:'',usgIg:'',hda:'',misoN:'',misoH:'',misoInt:'6',oEx:'',oExOn:false,oMed:'',oMedOn:false,tax:'',bcf:'',atb:'',atbIni:'',emuso:'',curta:false,c:{}},o||{})}
 const temLetra=x=>/[A-Za-zÀ-ÿ]/.test(String(x||''));
 const rotulo=p=>'Q'+(p.q||'?')+' · '+(temLetra(p.l)?U(p.l):'L'+(p.l||'?'));
 function faltando(p){
@@ -409,20 +409,23 @@ const CD_OPC=['SOLICITO USTV'];
 // Aborto retido: plano em grupos [rótulo da caixinha, texto que entra na conduta]. Também aparece na passagem para anotar o que o preceptor decidir.
 const CD_AB=[['Esvaziamento',[['Manter miso','MANTENHO MISOPROSTOL'],['Suspender miso','SUSPENDO MISOPROSTOL'],['Aguardar dilatação','AGUARDO DILATACAO PARA CURETAGEM'],['Curetagem','CURETAGEM UTERINA'],['AMIU','AMIU'],['Aguardar expulsão','CONDUTA EXPECTANTE, AGUARDO EXPULSAO ESPONTANEA']]],
  ['Exames',[['USTV','SOLICITO USTV'],['Hemograma','SOLICITO HEMOGRAMA'],['Beta-hCG','SOLICITO BETA-HCG'],['TS e Coombs indireto','SOLICITO TIPAGEM SANGUINEA E COOMBS INDIRETO'],['Coagulograma','SOLICITO COAGULOGRAMA']]],
- ['Medicações',[['Ocitocina','PRESCREVO OCITOCINA'],['Metilergometrina','PRESCREVO METILERGOMETRINA'],['Escopolamina','PRESCREVO ESCOPOLAMINA'],['Analgesia','PRESCREVO ANALGESIA'],['Ondansetrona','PRESCREVO ONDANSETRONA'],['Antibiótico','PRESCREVO ANTIBIOTICOTERAPIA'],['Anti-D','PRESCREVO IMUNOGLOBULINA ANTI-D 300MCG IM'],['Sulfato ferroso','PRESCREVO SULFATO FERROSO']]],
+ ['Medicações',[['Ocitocina','PRESCREVO OCITOCINA'],['Metilergometrina','PRESCREVO METILERGOMETRINA'],['Escopolamina','PRESCREVO ESCOPOLAMINA'],['Analgesia','PRESCREVO ANALGESIA'],['Ondansetrona','PRESCREVO ONDANSETRONA'],['Antibiótico','PRESCREVO ANTIBIOTICOTERAPIA'],['Anti-D','PRESCREVO IMUNOGLOBULINA ANTI-D 300MCG IM'],['Sulfato ferroso','PRESCREVO SULFATO FERROSO'],['Noripurum','PRESCREVO NORIPURUM EV']]],
  ['Desfecho',[['Manter internada','MANTENHO INTERNACAO'],['Alta','ALTA HOSPITALAR'],['Alta após esvaziamento','ALTA APOS ESVAZIAMENTO UTERINO COMPLETO'],['Reavaliar','REAVALIACAO APOS ESVAZIAMENTO']]]];
 const CD_ABT=CD_AB.flatMap(g=>g[1].map(x=>x[1])),cdRot=t=>{for(const g of CD_AB)for(const x of g[1])if(x[1]==t)return x[0];return t};
 const cdOpc=p=>p.tipo=='ab'?CD_ABT:CD_OPC;
+// "Outro" em Exames e Medicações: caixinha abre um campo de texto (um por linha). p.oEx/p.oMed = texto, p.oExOn/p.oMedOn = aberto.
+const CD_OUT={Exames:['oEx','SOLICITO','Outros exames (um por linha)'],'Medicações':['oMed','PRESCREVO','Outras medicações (uma por linha)']};
+const cdOutLinhas=p=>p.tipo!='ab'?[]:Object.values(CD_OUT).flatMap(([f,v])=>p[f+'On']?String(p[f]||'').split('\n').map(x=>U(x).replace(/^-\s*/,'')).filter(Boolean).map(x=>'- '+(x.startsWith(v)?x:v+' '+x)):[]);
 const cdStd=p=>(TIPOS[p.tipo].alta&&p.semAlta?['VIDE PRESCRICAO']:CD_STD[p.tipo]).concat(antiDSim(p)?[CD_ANTID]:[]);
 const cdItens=p=>{const c=p.cd||{};return cdStd(p).map(t=>({t,on:c[t]!==false})).concat(cdOpc(p).filter(t=>!cdStd(p).includes(t)).map(t=>({t,on:c[t]===true})))};
 // "Manter miso" guarda a chave fixa e escreve a dose com o intervalo escolhido na ficha (4/4h ou 6/6h).
 const cdTxt=(p,t)=>p.tipo=='ab'&&t=='MANTENHO MISOPROSTOL'?'MANTENHO '+misoBase(p):t;
-const cdLinhas=p=>cdItens(p).filter(x=>x.on).map(x=>((p.tipo=='ces1'||p.tipo=='pn0')&&CD_STD[p.tipo].includes(x.t)?'':'- ')+cdTxt(p,x.t));
+const cdLinhas=p=>cdItens(p).filter(x=>x.on).map(x=>((p.tipo=='ces1'||p.tipo=='pn0')&&CD_STD[p.tipo].includes(x.t)?'':'- ')+cdTxt(p,x.t)).concat(cdOutLinhas(p));
 const cdChip=(p,x,at)=>`<label class="chip"><input type="checkbox" ${at}="${esc(x.t)}"${x.on?' checked':''}>${esc(p.tipo=='ab'?cdRot(x.t):x.t)}</label>`;
 // Aborto retido: caixinhas em grupos (padrão do tipo primeiro). at = atributo do clique (data-cd no leito, data-pcd na passagem).
 function cdHTML(p,at){const it=cdItens(p);if(p.tipo!='ab')return it.map(x=>cdChip(p,x,at)).join('');
  const std=it.filter(x=>!CD_ABT.includes(x.t));
- return`<div class="cdg"><p class="cdgt">Sempre</p><div class="ckg">${std.map(x=>cdChip(p,x,at)).join('')}</div></div>`+CD_AB.map(([n,l])=>`<div class="cdg"><p class="cdgt">${n}</p><div class="ckg">${l.map(([r,t])=>cdChip(p,it.find(x=>x.t==t),at)).join('')}</div></div>`).join('')}
+ return`<div class="cdg"><p class="cdgt">Sempre</p><div class="ckg">${std.map(x=>cdChip(p,x,at)).join('')}</div></div>`+CD_AB.map(([n,l])=>{const o=CD_OUT[n];return`<div class="cdg"><p class="cdgt">${n}</p><div class="ckg">${l.map(([r,t])=>cdChip(p,it.find(x=>x.t==t),at)).join('')}${o?`<label class="chip"><input type="checkbox" data-oon="${o[0]}"${p[o[0]+'On']?' checked':''}>Outro</label>`:''}</div>${o&&p[o[0]+'On']?`<label class="cdout">${o[2]}<textarea data-otx="${o[0]}" rows="2" placeholder="Ex.: ${o[0]=='oEx'?'URINA TIPO 1':'DEXAMETASONA 4MG EV'}">${esc(p[o[0]]||'')}</textarea></label>`:''}</div>`}).join('')}
 function cdView(p){const el=$('#cdv');if(!el)return;el.className=p.tipo=='ab'?'cdab':'ckg';el.innerHTML=cdHTML(p,'data-cd')}
 function conduta(p){return cdLinhas(p).concat(condX(p)||[]).join('\n')}
 // USTV nos exames complementares: p.us={on,dt,laudo:1|2,m}
@@ -691,6 +694,11 @@ function psPlanoHTML(p){return`<div class="psplano"><h4>Plano do preceptor</h4><
 function psPlanoMudou(p){save();const t=$('#psta');if(t)t.value=passagem(p);if(cur()===p){cdView(p);const c=$('#f_conduta');if(c&&c!==document.activeElement)c.value=p.conduta||'';out(p)}}
 document.addEventListener('change',e=>{const el=e.target;if(el.dataset.pcd==null)return;const p=S.pts.find(x=>x.id==$('#egm').dataset.pid);if(!p)return;const t=el.dataset.pcd,std=cdStd(p).includes(t);p.cd=p.cd||{};if(el.checked==std)delete p.cd[t];else p.cd[t]=el.checked;delete p.ex;psPlanoMudou(p)});
 document.addEventListener('input',e=>{const el=e.target;if(el.dataset.pcx==null)return;const p=S.pts.find(x=>x.id==$('#egm').dataset.pid);if(!p)return;p.conduta=el.value;delete p.ex;psPlanoMudou(p)});
+// Caixinha "Outro" e seu texto: funciona no leito aberto e na tela da passagem.
+const cdPac=el=>el.closest('#egm')?S.pts.find(x=>x.id==$('#egm').dataset.pid):cur();
+function cdAtualiza(p,chips){save();const t=$('#psta');if(t&&$('#egm').dataset.pid==p.id)t.value=passagem(p);if(chips){const d=$('#pscd');if(d&&$('#egm').dataset.pid==p.id)d.innerHTML=cdHTML(p,'data-pcd')}if(cur()===p){if(chips)cdView(p);out(p)}}
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset.oon==null)return;const p=cdPac(el);if(!p)return;p[el.dataset.oon+'On']=el.checked;delete p.ex;cdAtualiza(p,true);if(el.checked){const f=el.closest('.cdg');const ta=f&&f.querySelector('textarea[data-otx]');if(ta)ta.focus()}});
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset.otx==null)return;const p=cdPac(el);if(!p)return;p[el.dataset.otx]=el.value;delete p.ex;cdAtualiza(p,false)});
 function passAbrir(id){const m=sheet(),n=S.pts.length,p=id&&S.pts.find(x=>x.id==id);m.dataset.pid=p?p.id:'';
  m.innerHTML=`<div class="egbox" role="dialog" aria-modal="true" aria-labelledby="psh"><h3 id="psh">Passagem para o preceptor</h3><p class="note" style="margin:0 0 8px">${p?esc(rotulo(p)):n+' paciente'+(n>1?'s':'')+', na ordem da tela de leitos.'}</p><textarea id="psta" readonly rows="14" style="text-transform:none;font:13.5px/1.45 ui-monospace,Menlo,monospace">${esc(p?passagem(p):passTodos())}</textarea>${p&&p.tipo=='ab'?psPlanoHTML(p):''}<div class="egbtns"><button class="cp" data-pscp="${p?esc(p.id):'1'}">Copiar${p?'':' tudo'}</button><button data-egx="1">Fechar</button></div></div>`;
  m.hidden=false}
