@@ -969,10 +969,23 @@ const TOPIC='vgo-laercio-221kj6pte0s2jv',CHAVE='pmit2bytf5dvtgrrli4417fp';
 const slug=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const padCode=()=>TOPIC+'-'+slug(S.perfil);
 // Perfis fixos: para adicionar um colega, acrescente o nome nesta lista.
-const PERFIS=['LAÉRCIO'];
+const PERFIS=['LAÉRCIO','REGINALDO','MICAEL','CASSIO','PATRICIA'];
 function perfView(){const b=$('#perfbtn'),m=$('#perfmenu');if(!b)return;b.textContent=(S.perfil?'Perfil: '+S.perfil:'Escolher perfil')+' ▾';
  m.innerHTML=PERFIS.map(n=>`<button class="pfsel${n==S.perfil?' on':''}" data-perf="${esc(n)}">${n==S.perfil?'✓ ':''}${esc(n)}</button>`).join('')+`<p class="pfvazio">Toque no seu nome. O computador só recebe as pacientes do perfil escolhido.</p>`}
-function trocaPerfil(n){S.perfil=n;padUlt=null;pcUlt=0;pcDados=null;pcSel='';save();$('#perfmenu').hidden=true;perfView();render();syAgora()}
+// Cada perfil tem os próprios leitos neste aparelho (v47): ao trocar, guarda os do perfil que sai e abre os do que entra.
+const pfKey=n=>'visitaGO.leitos.'+slug(n);
+function trocaPerfil(n){
+ if(n==S.perfil){$('#perfmenu').hidden=true;return}
+ const ant=S.perfil;limpar();
+ let g=[];try{g=(JSON.parse(localStorage.getItem(pfKey(n)))||[]).map(normP)}catch(e){}
+ if(ant){
+  try{localStorage.setItem(pfKey(ant),JSON.stringify(S.pts))}catch(e){$('#perfmenu .pfvazio').textContent='Não troquei: sem espaço para guardar os leitos de '+ant+' neste aparelho.';return}
+  if(S.sync===false){const o=syEstado();o.v='';o.base=[];syGuarda(o)}// mudança feita com a sincronização desligada não apaga nada no outro aparelho
+  S.pts=g;
+ }else S.pts=g.concat(S.pts);// ainda sem perfil: os leitos já abertos vão para o escolhido
+ clearTimeout(padTimer);colaMsg=null;S.cur=null;padSt('');sySt('');
+ S.perfil=n;padUlt=null;pcUlt=0;pcDados=null;pcSel='';save();$('#perfmenu').hidden=true;perfView();render();syAgora();
+}
 const NTFY='https://ntfy.sh/',SUG='vgo-sugestoes-8n03ia95il';
 // Envio e recebimento passam pela ponte (Cloudflare Worker), que guarda o último envio de cada perfil (v35). Sugestões: ponte -> ntfy.
 const PUB='https://vgo-ponte.laercioalf.workers.dev/';
@@ -994,10 +1007,10 @@ function padSt(m){padMsg=m;document.querySelectorAll('.padst').forEach(el=>el.te
 const hhmm=(d=new Date())=>pad(d.getHours())+':'+pad(d.getMinutes());
 async function padEnviar(vazio){
  if(!S.perfil){padSt('Escolha seu perfil no botão do topo pra mandar pro computador.');return}
- const obj=vazio?{t:Date.now(),pts:[]}:pacote(),k=JSON.stringify(obj.pts);
+ const obj=vazio?{t:Date.now(),pts:[]}:pacote(),k=JSON.stringify(obj.pts),cod=padCode();
  if(!vazio&&k===padUlt){padSt('Já está atualizado no computador ✓');return}
  padSt('Enviando…');
- try{const body=await cifrar(obj,CHAVE,padCode());const r=await fetch(PUB+padCode(),{method:'PUT',body,headers:{Filename:'visita-go.txt'}});if(!r.ok){if(r.status==429)padPausa=Date.now()+5*6e4;throw new Error('erro '+r.status+(r.status==429?': servidor limitou os envios':''))}padPausa=0;padUlt=k;padSt((vazio?'Computador limpo às ':'Enviado às ')+hhmm()+' ✓')}
+ try{const body=await cifrar(obj,CHAVE,cod);const r=await fetch(PUB+cod,{method:'PUT',body,headers:{Filename:'visita-go.txt'}});if(cod!=padCode())return;if(!r.ok){if(r.status==429)padPausa=Date.now()+5*6e4;throw new Error('erro '+r.status+(r.status==429?': servidor limitou os envios':''))}padPausa=0;padUlt=k;padSt((vazio?'Computador limpo às ':'Enviado às ')+hhmm()+' ✓')}
  catch(e){padSt(navigator.onLine===false?'Sem internet: envia sozinho quando a conexão voltar. Enquanto isso use "Baixar relatório" ou "Copiar tudo".':'Não consegui enviar ('+(e.message||e)+'). Use "Baixar relatório" ou "Copiar tudo" e mande pra você (AirDrop, WhatsApp, e-mail).')}
 }
 function padAgendar(){if(S.padAuto===false||!S.pts||!S.pts.length||Date.now()<padPausa)return;clearTimeout(padTimer);padTimer=setTimeout(()=>padEnviar(),12000)}
@@ -1086,8 +1099,9 @@ function mergePts(B,L,R){
 const SYK='visitaGO.sync';
 let sy={busy:false,again:false,timer:null,msg:'',pend:false};
 const syOn=()=>!!S.perfil&&S.sync!==false;
-function syEstado(){let o=null;try{o=JSON.parse(localStorage.getItem(SYK))}catch(e){}if(!o||o.perfil!=slug(S.perfil))o={perfil:slug(S.perfil),v:'',base:[],conf:[]};o.conf=(o.conf||[]).filter(c=>Date.now()-c.t<48*36e5).slice(-30);return o}
-function syGuarda(o){try{localStorage.setItem(SYK,JSON.stringify(o))}catch(e){}}
+const syKey=n=>SYK+'.'+slug(n);// um estado por perfil (v47); a chave antiga, sem perfil, ainda é lida
+function syEstado(){let o=null;try{o=JSON.parse(localStorage.getItem(syKey(S.perfil))||localStorage.getItem(SYK))}catch(e){}if(!o||o.perfil!=slug(S.perfil))o={perfil:slug(S.perfil),v:'',base:[],conf:[]};o.conf=(o.conf||[]).filter(c=>Date.now()-c.t<48*36e5).slice(-30);return o}
+function syGuarda(o){try{localStorage.setItem(syKey(o.perfil),JSON.stringify(o))}catch(e){}}
 const clone=x=>JSON.parse(JSON.stringify(x));
 // Leito vazio (recém-criado) só sincroniza quando tiver algum dado, senão o outro aparelho o apagaria na limpeza.
 const syLocal=()=>clone(S.pts.filter(p=>!p.ex&&!vazioP(p)));
@@ -1123,6 +1137,7 @@ async function syAgora(){
    const o=syMeta(syEstado()),mine=syLocal().filter(p=>syVivo(o,p));let rem;
    if(o.sujo||!deq(mine,o.base)){
     const txt=await cifrar({t:Date.now(),pts:mine,del:o.del,limpoT:o.limpoT},CHAVE,syTopic());
+    if(S.perfil!=perf)return;
     const r=await fetch(syURL(),{method:'PUT',body:JSON.stringify({base:o.v,txt})});
     if(S.perfil!=perf)return;
     if(r.ok){const v=(await r.json()).v,o2=syMeta(syEstado());o2.v=v;o2.base=mine;o2.sujo=Object.keys(o2.del).some(k=>!(k in o.del))||o2.limpoT>o.limpoT;syGuarda(o2);sy.pend=false;sySt('Sincronizado às '+hhmm()+' ✓');if(!o2.sujo&&deq(syLocal().filter(p=>syVivo(o2,p)),mine))break;continue}
@@ -1154,7 +1169,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='
 addEventListener('online',()=>syAgora());
 document.addEventListener('focusout',()=>{if(sy.pend)setTimeout(()=>{if(!syOcupado())syAgora()},400)});
 // Computador do hospital: sair apaga os leitos só deste aparelho (não apaga no celular) e desliga a sincronização aqui.
-function sySair(){S.sync=false;S.pts=[];S.cur=null;localStorage.removeItem(SYK);save();render()}
+function sySair(){S.sync=false;S.pts=[];S.cur=null;localStorage.removeItem(SYK);localStorage.removeItem(syKey(S.perfil));localStorage.removeItem(pfKey(S.perfil));save();render()}
 function syLigar(on){S.sync=on;if(on){const o=syEstado();o.v='';o.base=[];syGuarda(o);save();syAgora()}else{save();sySt('Sincronização desligada neste aparelho.')}lista()}
 // Conflitos: mostra no leito o valor do outro aparelho, com botão para usar ele.
 function syRotulo(k){const[a,b]=k;if(a=='c'){const x=EXAME.find(e=>e.k==b)||PERG.find(e=>e.k==b);return x?x.l:b}if(a=='ed')return'Prévia editada: '+b;
