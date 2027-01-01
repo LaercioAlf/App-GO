@@ -266,6 +266,7 @@ const igStr=d=>Math.floor(d/7)+'S'+d%7+'D';
 const PU=g=>g=='ces'||g=='pn'||g=='cur';
 
 const TIPOS={
+ ces0:{nome:'POI cesárea',titulo:'POI DE CESAREA',g:'ces',alta:false,h:48},
  ces1:{nome:'1º DPO cesárea',titulo:'1º DPO DE CESAREA',g:'ces',alta:false,h:48},
  ces2:{nome:'2º DPO cesárea · alta',titulo:'2º DPO DE CESAREA',g:'ces',alta:true,h:48},
  pn0:{nome:'Pós-parto normal imediato',titulo:'POS PARTO NORMAL IMEDIATO',g:'pn',alta:false,h:24},
@@ -366,7 +367,9 @@ function dpo(p){if(!p.data)return null;const d=dDiff(p.data,ymd(new Date()));ret
 function dpoTxt(p){const d=dpo(p),h=horas(p),g=TIPOS[p.tipo].g;if(d===null)return'';
  const nome=d<0?'Data no futuro?':d==0?'POI':d+'º DPO';
  return nome+(h!==null&&h>=0?' · '+h+'h '+(g=='cur'?'da curetagem':'do parto'):'')}
-function autoTipo(p){const g=TIPOS[p.tipo].g,d=dpo(p);if(p.tipoFixo&&p.tipoFixo==ymd(new Date()))return false;if(g!='ces'||d===null||d<0)return false;const t=d>=2?'ces2':'ces1';if(t==p.tipo)return false;p.tipo=t;return true}
+// Cesárea pela data do parto: dia 0 = POI, 1 = 1º DPO, 2 ou mais = 2º DPO.
+const cesTipo=d=>d>=2?'ces2':d==0?'ces0':'ces1';
+function autoTipo(p){const g=TIPOS[p.tipo].g,d=dpo(p);if(p.tipoFixo&&p.tipoFixo==ymd(new Date()))return false;if(g!='ces'||d===null||d<0)return false;const t=cesTipo(d);if(t==p.tipo)return false;p.tipo=t;return true}
 const paTxt=p=>U(p.pa).replace(/\s*MMHG$/,'')||'___X___';
 const paAlta=(s,d)=>(+s>=140)||(+d>=90);
 function paHist(p){const l=(p.paL||[]).filter(x=>x.s&&x.d);if(!l.length)return'';
@@ -397,7 +400,7 @@ function corpo(p){
  else if(g=='pielo'){const ex=EXAME.filter(x=>inG(x,g)&&cst(p,x.k)==2).map(x=>U(p.c[x.k].t||x.a));
   t='PACIENTE SEGUE EM LEITO DE ENFERMARIA CLINICAMENTE E HEMODINAMICAMENTE ESTAVEL, '+(qx.length?'QUEIXANDO-SE DE '+qx.join(', '):'SEM QUEIXAS')+'.'+(ex.length?' AO EXAME: '+ex.join(', ')+'.':'')}
  else{
-  const pre={ces1:'PACIENTE SEGUE ESTAVEL EM LEITO DE ENFERMARIA, ',ces2:'PACIENTE ESTAVEL EM LEITO DE ENFERMARIA, ',pn0:'PACIENTE ESTAVEL, ',pn1:'PACIENTE ESTAVEL, ',cur1:'PACIENTE ESTAVEL, '}[p.tipo];
+  const pre={ces0:'PACIENTE SEGUE ESTAVEL EM LEITO DE ENFERMARIA, ',ces1:'PACIENTE SEGUE ESTAVEL EM LEITO DE ENFERMARIA, ',ces2:'PACIENTE ESTAVEL EM LEITO DE ENFERMARIA, ',pn0:'PACIENTE ESTAVEL, ',pn1:'PACIENTE ESTAVEL, ',cur1:'PACIENTE ESTAVEL, '}[p.tipo];
   const geral=pre+egTxt(p)+', ATIVA E COLABORATIVA AO EXAME.';
   const Q=qx.length?'REFERE '+qx.join(', '):'SEM QUEIXAS';
   if(g=='cur')t=geral+'\n'+E('loq')+', '+Q+'.';
@@ -406,7 +409,8 @@ function corpo(p){
  if(U(p.outros))t+='\n'+U(p.outros);
  return t;
 }
-const COND={ces1:'ASSISTENCIA AO POS-OPERATORIO\nVIGILANCIA DE SANGRAMENTO\nSINTOMATICOS\nRETIRADA DE SV',
+const COND={ces0:'ASSISTENCIA AO POS-OPERATORIO\nVIGILANCIA DE SANGRAMENTO\nSINTOMATICOS\nMANTER SV ATE APOS 12H DO PROCEDIMENTO',
+ ces1:'ASSISTENCIA AO POS-OPERATORIO\nVIGILANCIA DE SANGRAMENTO\nSINTOMATICOS\nRETIRADA DE SV',
  ces2:'- ALTA MÉDICA\n- ENTREGO RECEITUARIO\n- EMITO ATESTADO DA GESTANTE\n- ORIENTO SOBRE CUIDADOS PUERPERAIS\n- SEGUIMENTO NA UBS',
  pn0:'ASSISTENCIA AO POS PARTO\nVIGILANCIA DE SANGRAMENTO\nSINTOMATICOS',
  cur1:'- SEGUIMENTO EM UBS\n- ALTA HOSPITALAR\n- ATESTADO MEDICO\n- RECEITUARIO MEDICO'};
@@ -529,7 +533,7 @@ const pcFalta=p=>{const k=p.rx&&p.rx.d==ymd(new Date())?p.rx.k:{};return pcRx(p)
 // O que o preceptor mudou entra no lugar do item padrão da mesma medicação.
 function rxJunta(p,L){const R=pcRx(p),w=t=>(semAc(t).match(/^[a-z]{5,}/)||[''])[0],meds=new Set(R.filter(x=>x.med).map(x=>w(x.t)).filter(Boolean)),sus=p.tipo=='ab'&&cdItens(p).some(x=>x.on&&x.t=='SUSPENDO MISOPROSTOL');
  const B=L.filter(x=>!meds.has(w(x.t))&&!(sus&&/^MISOPROSTOL/.test(x.t))&&!R.some(r=>r.t==x.t));
- return R.map(r=>({...r,n:r.n+(r.med&&p.tipo=='ces1'?' (confira se já está na prescrição pronta)':'')+(r.av?' · ⚠️ '+r.av:'')})).concat(B)}
+ return R.map(r=>({...r,n:r.n+(r.med&&(p.tipo=='ces0'||p.tipo=='ces1')?' (confira se já está na prescrição pronta)':'')+(r.av?' · ⚠️ '+r.av:'')})).concat(B)}
 // Quadro na tela da passagem: uma aba por vez, busca e lista das marcadas. pcAb guarda aba, situação aberta, medicação em edição e busca; zera ao abrir a passagem.
 const pcAb=new Map();
 function pcLinha(p,t){const c=pcCampos(p,t),i=PCK[t],av=pcAviso(p,pcDose(c)),f=(k,l,ph)=>`<label>${l}<input data-pcf="${esc(t)}|${k}" autocapitalize="characters" autocomplete="off" placeholder="${ph}" value="${esc(c[k])}"></label>`;
@@ -561,7 +565,7 @@ function pcHTML(p){const on=new Set(cdItens(p).filter(x=>x.on).map(x=>x.t)),A=pc
  +`<div class="pcms"><p class="cdgt">${n?'Marcadas ('+n+')':'Nada marcado ainda'}</p>${M.map(lin).join('')}${O.map(x=>`<div class="pcm"><span>${esc(x.replace(/^- /,''))}</span></div>`).join('')}</div><p class="pclem" id="pclem"${f?'':' hidden'}>${pcLemTxt(f)}</p>`}
 const pcLemTxt=r=>'📝 '+r+(r>1?' itens':' item')+' para colocar na prescrição. A lista com as caixinhas fica no leito, em "Prescrição do dia".';
 // Caixinhas de conduta: padrão do tipo (vêm marcadas) + opcionais (vêm desmarcadas). p.cd guarda só o que foi trocado.
-const CD_STD={ces1:COND.ces1.split('\n'),pn0:COND.pn0.split('\n'),ces2:COND.ces2.split('\n').map(l=>l.replace(/^- /,'')),cur1:COND.cur1.split('\n').map(l=>l.replace(/^- /,'')),ab:['VIGILANCIA CLINICA, HEMODINAMICA E INFECCIOSA','VIDE PRESCRICAO'],pielo:['MONITORAMENTO DE SINAIS VITAIS','MANTENHO SINTOMATICOS']};CD_STD.pn1=CD_STD.ces2;
+const CD_STD={ces0:COND.ces0.split('\n'),ces1:COND.ces1.split('\n'),pn0:COND.pn0.split('\n'),ces2:COND.ces2.split('\n').map(l=>l.replace(/^- /,'')),cur1:COND.cur1.split('\n').map(l=>l.replace(/^- /,'')),ab:['VIGILANCIA CLINICA, HEMODINAMICA E INFECCIOSA','VIDE PRESCRICAO'],pielo:['MONITORAMENTO DE SINAIS VITAIS','MANTENHO SINTOMATICOS']};CD_STD.pn1=CD_STD.ces2;
 // Para acrescentar uma caixinha opcional, coloque o texto nesta lista.
 const CD_OPC=['SOLICITO USTV'];
 // Aborto retido: plano em grupos [rótulo da caixinha, texto que entra na conduta]. Também aparece na passagem para anotar o que o preceptor decidir.
@@ -579,7 +583,7 @@ const cdStd=p=>(TIPOS[p.tipo].alta&&p.semAlta?['VIDE PRESCRICAO']:CD_STD[p.tipo]
 const cdItens=p=>{const c=p.cd||{};return cdStd(p).map(t=>({t,on:c[t]!==false})).concat(cdOpc(p).filter(t=>!cdStd(p).includes(t)).map(t=>({t,on:c[t]===true})))};
 // Texto que entra na conduta: medicação sai com a dose, o soro e os dias que estiverem no quadro do preceptor.
 const cdTxt=(p,t)=>{if(t==MISO)return'MANTENHO '+pcDose(pcCampos(p,t));if(pcEdita(t))return'PRESCREVO '+pcDose(pcCampos(p,t));const i=PCK[t];return!i?t:i.tp=='S'?'SOLICITO '+i.x:i.x};
-const cdLinhas=p=>cdItens(p).filter(x=>x.on).map(x=>((p.tipo=='ces1'||p.tipo=='pn0')&&CD_STD[p.tipo].includes(x.t)?'':'- ')+cdTxt(p,x.t)).concat(cdOutLinhas(p));
+const cdLinhas=p=>cdItens(p).filter(x=>x.on).map(x=>((p.tipo=='ces0'||p.tipo=='ces1'||p.tipo=='pn0')&&CD_STD[p.tipo].includes(x.t)?'':'- ')+cdTxt(p,x.t)).concat(cdOutLinhas(p));
 const cdChip=(p,x,at)=>`<label class="chip"><input type="checkbox" ${at}="${esc(x.t)}"${x.on?' checked':''}>${esc((PCK[x.t]||{}).r||(p.tipo=='ab'?cdRot(x.t):x.t))}</label>`;
 // Aborto retido: caixinhas em grupos (padrão do tipo primeiro). at = atributo do clique.
 // No leito só aparecem as condutas do preceptor já marcadas; a lista completa fica na tela da passagem.
@@ -657,7 +661,7 @@ function lerEvo(txt,hoje){
  if(g=='ces'){x=m(/INDICACAO\s*:[ \t]*([^\n#]+)/);if(x&&cl(x[1])){o.ind=cl(x[1]);lid.push('indicação')}}
  if(g=='ab'||g=='pielo')o.tipo=g;
  else if(g=='cur')o.tipo='cur1';
- else if(g=='ces')o.tipo=o.data&&dDiff(o.data,hoje)>=2?'ces2':'ces1';
+ else if(g=='ces')o.tipo=o.data?cesTipo(dDiff(o.data,hoje)):'ces1';
  else if(g=='pn')o.tipo=o.data&&dDiff(o.data,hoje)>=1?'pn1':'pn0';
  // Tipagem: mãe e bebê
  const TSR=/(RN\s*)?\bTS\s*(?:MAE)?\s*:?\s*(AB|A|B|O)\s*(\+|-|POS|NEG)/g;let a;
@@ -715,7 +719,7 @@ function colaTexto(p,m){if(!m.ok)return esc(m.t);
 // Ao colar: pergunta que dia é hoje para a paciente. Opções = tipos do mesmo grupo; tipos de alta também na versão "sem alta".
 function dpoOpcoes(p){const g=TIPOS[p.tipo].g,L=[];Object.entries(TIPOS).filter(([k,t])=>t.g==g).forEach(([k,t])=>{if(t.alta){L.push({k,sa:false,n:t.nome.replace(' · alta',''),d:'Alta hoje'});L.push({k,sa:true,n:t.nome.replace(' · alta',''),d:'Sem alta hoje (continua internada)'})}else L.push({k,sa:false,n:t.nome,d:t.h?'Continua internada (alta após '+t.h+'h)':''})});return L}
 function dpoSug(p){const d=dpo(p),g=TIPOS[p.tipo].g;if(d===null||d<0)return{k:p.tipo,sa:false};
- if(g=='ces')return{k:d>=2?'ces2':'ces1',sa:d>2};if(g=='pn')return{k:d>=1?'pn1':'pn0',sa:d>1};return{k:p.tipo,sa:false}}
+ if(g=='ces')return{k:cesTipo(d),sa:d>2};if(g=='pn')return{k:d>=1?'pn1':'pn0',sa:d>1};return{k:p.tipo,sa:false}}
 function dpoAbrir(p){const m=sheet(),L=dpoOpcoes(p),s=dpoSug(p),h=horas(p),cur=TIPOS[p.tipo].g=='cur';
  const info=p.data?'Pela data '+(cur?'da curetagem':'do parto')+' ('+dm(p.data)+(p.hora?' às '+p.hora:'')+'), hoje é <b>'+esc(dpoTxt(p).split(' · ')[0])+'</b>'+(h!==null&&h>=0?' ('+h+'h)':'')+'.':'Não achei a data '+(cur?'da curetagem':'do parto')+'.';
  m.innerHTML=`<div class="egbox" role="dialog" aria-modal="true" aria-labelledby="dpoh"><h3 id="dpoh">Que dia é hoje para ela?</h3><p class="sub" style="margin:0">${info} A evolução, a conduta, o plano e a prescrição mudam conforme o que você escolher.</p>${L.map((o,i)=>`<button class="dpoop${o.k==s.k&&o.sa==s.sa?' sug':''}" data-dpo="${i}"><span>${esc(o.n)}${o.k==s.k&&o.sa==s.sa?' · sugerido':''}</span>${o.d?`<small>${esc(o.d)}</small>`:''}</button>`).join('')}</div>`;
@@ -1027,7 +1031,7 @@ function alertas(p){
  if(alt.length&&altaHoje(p))a.push(['bad','Alta prevista com achado alterado ('+alt.map(x=>x.l.toLowerCase()).join(', ')+'). Confirme com a obstetra.']);
  if(altaHoje(p)&&h!==null&&h<T.h)a.push(['warn','Só '+h+'h do procedimento. Protocolo: alta após cerca de '+T.h+'h.']);
  const d=PU(g)?dpo(p):null;
- if(d===0)a.push(['warn','Hoje ainda é o POI (dia '+(g=='cur'?'da curetagem':'do parto')+'). O modelo de POI não está cadastrado'+(g=='ces'?'; usando o de 1º DPO.':'.')]);
+ if(d===0&&g!='ces')a.push(['warn','Hoje ainda é o POI (dia '+(g=='cur'?'da curetagem':'do parto')+'). O modelo de POI não está cadastrado.']);
  if(g=='ces'&&d!==null&&d>=3)a.push(['info','Já é o '+d+'º DPO: conferir por que ainda não teve alta.']);
  const gG=+num(p,'gG'),gC=+num(p,'gPC')||0,gN=+num(p,'gPN')||0,gAb=+num(p,'gA')||0,temG=num(p,'gG')!=='';
  if(temG&&gC+gN+gAb>gG)a.push(['warn','GPA: partos + abortos ('+(gC+gN+gAb)+') maior que gestações ('+gG+').']);
@@ -1078,7 +1082,7 @@ function rxItens(p){
  }else{
   if(p.tipo=='pn0'){base=true;
    L.push({t:'DIETA GERAL'},{t:'OCITOCINA 5UI (1 AMP) + SF 0,9% 500ML EV 12/12H'},analg||{t:'DIPIRONA 1G (2ML) + 18ML AD EV 6/6H'},{t:'CETOPROFENO 100MG + SF 0,9% 100ML EV 12/12H'},{t:'ONDANSETRONA 4MG (2ML) + SF 0,9% 100ML EV 8/8H SE NAUSEAS OU VOMITOS'},{t:'CUIDADOS GERAIS 6/6H'},{t:'CONTROLE DE SINAIS VITAIS 6/6H'});
-  }else{if(p.tipo=='ces1'){base=true;L.push({t:'1º DPO CESARIANA LARISSA',n:'Prescrição pronta no sistema'})}
+  }else{if(p.tipo=='ces0'||p.tipo=='ces1'){base=true;L.push({t:'1º DPO CESARIANA LARISSA',n:'Prescrição pronta no sistema'})}
    if(analg)L.push(analg)}
   if(p.aCef)L.push({t:'CLINDAMICINA 600MG + SF 0,9% 100ML EV 6/6H',n:'Alérgica a cefalosporina'},{t:'GENTAMICINA 5MG/KG/DOSE (80MG/2ML) + SF 0,9% 100ML EV 24/24H',n:'Alérgica a cefalosporina'});
  }
@@ -1410,7 +1414,7 @@ document.addEventListener('mouseup',()=>{if(!('ontouchstart' in window))arrFim()
 document.addEventListener('contextmenu',e=>{if(e.target.closest('.cards .cardbox'))e.preventDefault()});
 document.addEventListener('click',e=>{if(arr.moveu&&e.target.closest('.cards')){e.preventDefault();e.stopPropagation()}},true);
 function render(){
- // Cesárea: o tipo (1º/2º DPO) acompanha a data do parto, inclusive quando vira o dia.
+ // Cesárea: o tipo (POI/1º/2º DPO) acompanha a data do parto, inclusive quando vira o dia.
  if(S.pts.filter(x=>TIPOS[x.tipo]&&autoTipo(x)).length)save();
  const p=cur(),v=['presc','desc','ped','pc'].includes(S.view)?S.view:'leitos';
  $('#ed').hidden=!p;$('#tabs').hidden=!!p||v=='pc';$('#lista').hidden=!!p||v!='leitos';$('#presc').hidden=!!p||v=='leitos'||v=='pc';$('#pcv').hidden=!!p||v!='pc';
