@@ -140,6 +140,10 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
 .ckg .chip input{accent-color:var(--ok)}
 .cdg{margin:0 0 4px}.cdgt{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut,#666);margin:6px 0 4px}.cdg .ckg{margin-bottom:6px}.cdout{margin:0 0 8px}.cdout textarea{text-transform:uppercase;font-size:15px}.cdg .chip{text-transform:none;font-size:14px;padding:6px 10px}
 .psplano{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.psplano h4{font-size:15px;margin:0 0 2px}.psplano textarea{font-size:15px}
+.pcd{border:1px solid var(--line);border-radius:12px;padding:0 10px;margin:0 0 8px}.pcd summary{min-height:44px;padding:11px 0;font-weight:600;font-size:15px;cursor:pointer}.pcd summary small{display:block;font-weight:500;font-size:13px;margin-left:16px}.pcd.sugd{border-color:var(--warn);border-width:2px}.pcd.sugd summary small{color:var(--warn)}.pcd .chip{text-transform:none;font-size:14px;padding:6px 10px}
+.pcl{border-left:4px solid var(--ok);background:var(--okbg);border-radius:10px;padding:8px 10px;margin:0 0 8px}.pclh{display:flex;justify-content:space-between;gap:8px;font-size:15px;margin-bottom:4px}.pcg{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:6px 8px}.pcg label{margin:0;font-size:13px}.pcg input{text-transform:uppercase;padding:8px;font-size:16px}
+.pcg .w2{grid-column:1/-1}.pcfr{margin:8px 0 0;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.pcav{color:var(--bad);font-weight:700;font-size:14px;margin:0 0 4px}.chip.pcal{border-color:var(--bad)}.pclem{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:10px 12px;font-weight:600;font-size:14px;margin:8px 0}.pcbt{width:100%;margin:0 0 12px}
 .ustx{margin:0 0 10px;font-size:14px;line-height:1.4;text-align:left;font-weight:500;min-height:0;padding:8px 10px;width:100%;background:var(--okbg);border-color:var(--ok);white-space:pre-wrap}
 .egbox label.opt{flex-direction:row;align-items:flex-start;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0 0;font-weight:500;font-size:14px;line-height:1.35}
 .egbox label.opt input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--pri)}
@@ -407,6 +411,138 @@ COND.pn1=COND.ces2;
 const PLANO={ces:'- ALTA APOS 48H DO PARTO CESARIANO NA AUSENCIA DE INTERCORRENCIAS E ALTERACOES DOS EXAMES LABORATORIAIS POS PARTO.',
  pn:'- ALTA APOS 24H DO PARTO ESPONTANEO NA AUSENCIA DE INTERCORRENCIAS E ALTERACOES DOS EXAMES LABORATORIAIS POS PARTO.',
  cur:'- ALTA APOS 24H DA CURETAGEM NA AUSENCIA DE INTERCORRENCIAS E ALTERACOES DOS EXAMES LABORATORIAIS POS CURETAGEM.'};
+// ===== Condutas do preceptor (v50) =====
+// Para mudar uma dose padrão ou acrescentar uma caixinha, mexa só em PC.
+// Medicação: [chave, rótulo, medicamento e dose, diluição, via e intervalo, dias]. Exame (S) e cuidado (C, R = também lembra na prescrição): [tipo, chave, rótulo, texto].
+// Grupo: g = em que pacientes aparece, sug(p) = motivo para o grupo subir como sugerido, it = caixinhas (4º campo do objeto "so" limita a um tipo de paciente).
+const SF1='SF 0,9% 100ML',reag=x=>/^(R|REAG.*|POS.*|\+|1\s*[:\/]\s*\d+.*)$/.test(U(x)),alt2=(p,...k)=>{const x=k.find(k=>itens(p).some(i=>i.k==k)&&cst(p,k)==2);return x?itens(p).find(i=>i.k==x).l.toLowerCase()+' alterado no checklist':''};
+const paMax=p=>{const l=[[p.pas,p.pad],...(p.paL||[]).map(x=>[x.s,x.d])].filter(x=>paAlta(x[0],x[1]));return l.length?l.sort((a,b)=>b[0]-a[0])[0].join('x'):''};
+const hbN=p=>parseFloat(String(p.hb).replace(',','.'));
+const PC=[
+ {id:'has',n:'PA alta / pré-eclâmpsia',g:'ces pn cur pielo',sug:p=>paMax(p)?'PA '+paMax(p):/PRE.?ECL|PRÉ.?ECL|\bHAS\b|HIPERTENS|DHEG|HELLP|ECLAMPSIA/.test(U(p.comorb))?'comorbidade':/^O1[0-6]/.test(U(p.ind))?'indicação da cesárea':'',it:[
+  ['pc_hidra','Hidralazina (crise)','HIDRALAZINA 20MG/ML 1ML','19ML SF 0,9%','EV, FAZER 5ML (5MG) LENTO A CADA 20 MINUTOS SE PA >= 160X110 (MAXIMO 20MG)',''],
+  ['pc_nife','Nifedipino (crise)','NIFEDIPINO 10MG','','VO A CADA 20-30 MINUTOS SE PA >= 160X110 (MAXIMO 30MG)',''],
+  ['pc_sulfa','Sulfato Mg: ataque','SULFATO DE MAGNESIO 50% 8ML (4G)','12ML AD','EV EM 20 MINUTOS, DOSE DE ATAQUE',''],
+  ['pc_sulfm','Sulfato Mg: manutenção','SULFATO DE MAGNESIO 50% 40ML (20G)','460ML SG 5%','EV 25ML/H (1G/H) POR 24H',''],
+  ['pc_gluc','Gluconato de cálcio à beira do leito','GLUCONATO DE CALCIO 10% 10ML (1G)','','DEIXAR ASPIRADO A BEIRA DO LEITO, EV LENTO SE INTOXICACAO PELO MAGNESIO',''],
+  ['pc_anlo','Anlodipino','ANLODIPINO 5MG','','VO 1X/DIA',''],
+  ['pc_metil','Metildopa','METILDOPA 250MG','','VO 8/8H',''],
+  ['pc_enal','Enalapril','ENALAPRIL 5MG','','VO 1X/DIA','','ces pn cur'],
+  ['pc_capt','Captopril (pico)','CAPTOPRIL 25MG','','VO SE PICO DE PA, PODE REPETIR A CADA 30 MINUTOS (MAXIMO 4 DOSES)','','ces pn cur'],
+  ['R','pc_pa4','PA 4/4h','CONTROLE DE PA 4/4H'],['R','pc_diu','Diurese rigorosa','SVD E CONTROLE DE DIURESE 1/1H, AVISAR SE < 25ML/H'],
+  ['S','pc_hellp','Rotina HELLP','ROTINA HELLP (HEMOGRAMA, CREATININA, UREIA, ACIDO URICO, TGO, TGP, BILIRRUBINAS E LDH)'],['S','pc_prot','Relação prot/creat','RELACAO PROTEINA/CREATININA URINARIA']]},
+ {id:'hpp',n:'Sangramento aumentado / atonia',g:'ces pn cur ab',sug:p=>alt2(p,'sang','loq','ut'),it:[
+  ['pc_ocith','Ocitocina (tratamento)','OCITOCINA 20UI (4 AMP)','SF 0,9% 500ML','EV 250ML/H, DEPOIS MANTER 125ML/H POR 4H','','ces pn cur'],
+  ['pc_tranex','Ácido tranexâmico','ACIDO TRANEXAMICO 1G (4 AMP)',SF1,'EV EM 10 MINUTOS, AGORA',''],
+  ['pc_meti','Metilergometrina','METILERGOMETRINA 0,2MG (1 AMP)','','IM, DOSE UNICA','','ces pn cur'],
+  ['pc_misor','Misoprostol retal','MISOPROSTOL 800MCG (4 CP DE 200MCG)','','VIA RETAL, DOSE UNICA','','ces pn cur'],
+  ['C','pc_tonus','Vigiar tônus e sangramento','VIGILANCIA RIGOROSA DE TONUS UTERINO E SANGRAMENTO','ces pn cur'],['R','pc_svdh','SVD','SONDAGEM VESICAL DE DEMORA']]},
+ {id:'ane',n:'Anemia',g:'ces pn cur',sug:p=>hbN(p)<10?'Hb '+p.hb:p.anemia?'anemia marcada':'',it:[
+  ['pc_nori','Noripurum EV','NORIPURUM 200MG (2 AMP)','SF 0,9% 250ML','EV EM 30 MINUTOS, A CADA 2 DIAS',''],
+  ['pc_fe','Sulfato ferroso','SULFATO FERROSO 1 CP','','VO 30 MINUTOS ANTES DO ALMOCO','90'],
+  ['pc_ch','Transfusão','TRANSFUSAO DE CONCENTRADO DE HEMACIAS 2 UNIDADES','','EV',''],
+  ['S','pc_hbc','Hb de controle','HEMOGRAMA DE CONTROLE']]},
+ {id:'inf',n:'Febre / endometrite / aborto infectado',g:'ces pn cur ab',sug:p=>alt2(p,'febre'),it:[
+  ['pc_clin','Clindamicina EV','CLINDAMICINA 600MG',SF1,'EV 6/6H',''],['pc_gent','Gentamicina','GENTAMICINA 5MG/KG/DIA',SF1,'EV 24/24H',''],
+  ['pc_metro','Metronidazol','METRONIDAZOL 500MG','','EV 8/8H',''],['pc_ampi','Ampicilina','AMPICILINA 2G',SF1,'EV 6/6H',''],['pc_ceft','Ceftriaxona','CEFTRIAXONA 1G',SF1,'EV 12/12H',''],
+  ['R','pc_curva','Curva térmica','CURVA TERMICA 6/6H'],['S','pc_hemoc','Hemocultura','HEMOCULTURA (2 AMOSTRAS)']]},
+ {id:'fo',n:'Infecção de ferida / períneo',g:'ces pn',sug:p=>alt2(p,'fo','per'),it:[
+  ['pc_cefal','Cefalexina','CEFALEXINA 500MG','','VO 6/6H','7'],['pc_cefaz','Cefazolina','CEFAZOLINA 1G',SF1,'EV 8/8H','7'],['pc_oxa','Oxacilina','OXACILINA 2G',SF1,'EV 4/4H',''],
+  ['R','pc_cura','Curativo diário','CURATIVO DIARIO COM SF 0,9%'],['C','pc_dren','Abertura e drenagem','ABERTURA DE PONTOS E DRENAGEM'],['S','pc_cultf','Cultura da secreção','CULTURA DE SECRECAO DA FERIDA'],['S','pc_usgp','USG de parede','USG DE PAREDE ABDOMINAL','ces']]},
+ {id:'mama',n:'Mastite / amamentação',g:'ces pn',sug:p=>alt2(p,'mama','amam'),it:[
+  ['pc_clav','Amoxicilina + clavulanato','AMOXICILINA + CLAVULANATO 500/125MG','','VO 8/8H','7'],['pc_clivo','Clindamicina VO','CLINDAMICINA 300MG','','VO 6/6H','7'],
+  ['pc_milla','Pomada Millar','MILLAR POMADA','','APLICAR NO MAMILO 4X/DIA SE FISSURA',''],
+  ['C','pc_orden','Ordenha e ajuste da pega','ORDENHA DE ALIVIO, AJUSTE DA PEGA E APOIO AO ALEITAMENTO'],['S','pc_usgm','USG de mamas','USG DE MAMAS']]},
+ {id:'lact',n:'Não vai amamentar (natimorto, HIV)',g:'ces pn',sug:p=>p.natimorto?'natimorto':reag(p.hiv)?'HIV reagente':'',it:[
+  ['pc_cabe','Cabergolina','CABERGOLINA 1MG (2 CP DE 0,5MG)','','VO, DOSE UNICA',''],['C','pc_psi','Psicologia','AVALIACAO DA PSICOLOGIA'],['C','pc_nama','Não amamentar','CONTRAINDICO ALEITAMENTO MATERNO']]},
+ {id:'raq',n:'Cefaleia pós-raqui',g:'ces pn cur',sug:p=>cst(p,'cef')==2?'cefaleia no checklist (afastar pré-eclâmpsia)':'',it:[
+  ['pc_cafe','Cafeína','CAFEINA 100MG','','VO 12/12H',''],['pc_rl','Ringer lactato','RINGER LACTATO 1000ML','','EV EM 24H',''],
+  ['R','pc_hidr','Hidratação oral','ESTIMULAR HIDRATACAO ORAL'],['C','pc_anes','Avaliação da anestesia','AVALIACAO DA ANESTESIOLOGIA']]},
+ {id:'int',n:'Gases, constipação ou náuseas',g:'ces pn cur',sug:p=>alt2(p,'flat','dieta'),it:[
+  ['pc_sime','Simeticona','SIMETICONA 40 GOTAS','','VO 8/8H','3'],['pc_lact','Lactulose','LACTULOSE 15ML','','VO 12/12H',''],['pc_brom','Bromoprida','BROMOPRIDA 10MG',SF1,'EV 8/8H SE NAUSEAS',''],
+  ['R','pc_leve','Dieta leve','DIETA LEVE, SEM ALIMENTOS FERMENTATIVOS'],['S','pc_rxab','RX de abdome','RX DE ABDOME AGUDO']]},
+ {id:'uri',n:'Retenção urinária / disúria',g:'ces pn cur',sug:p=>alt2(p,'diu'),it:[
+  ['pc_nitro','Nitrofurantoína','NITROFURANTOINA 100MG','','VO 6/6H','7'],['R','pc_sva','Sonda de alívio','SONDAGEM VESICAL DE ALIVIO SE RETENCAO URINARIA'],['R','pc_msvd','Manter SVD','MANTENHO SVD'],['S','pc_eas','EAS e urocultura','URINA TIPO 1 E UROCULTURA COM ANTIBIOGRAMA']]},
+ {id:'tev',n:'Risco de trombose',g:'ces pn cur',sug:p=>/OBES|TROMB|\bTEV\b|\bTVP\b|\bTEP\b|\bSAAF\b|\bSAF\b/.test(U(p.comorb))?'comorbidade':'',it:[
+  ['pc_enox','Enoxaparina','ENOXAPARINA 40MG','','SC 1X/DIA, INICIAR 12H APOS O PARTO/PROCEDIMENTO',''],['C','pc_deam','Deambulação precoce','DEAMBULACAO PRECOCE E MEIAS DE COMPRESSAO'],['S','pc_dopp','Doppler de MMII','USG DOPPLER VENOSO DE MMII']]},
+ {id:'sif',n:'Sífilis (VDRL reagente)',g:'ces pn cur ab pielo',sug:p=>reag(p.vdrl)?'VDRL '+U(p.vdrl):'',it:[
+  ['pc_benz','Penicilina benzatina','PENICILINA BENZATINA 2.400.000UI (1.200.000UI EM CADA GLUTEO)','','IM 1X/SEMANA POR 3 SEMANAS',''],
+  ['S','pc_vdrn','VDRL do RN','VDRL DO RN E AVALIACAO DA PEDIATRIA','ces pn'],['C','pc_parc','Tratar parceria','ORIENTO TRATAMENTO DA PARCERIA E SEGUIMENTO COM VDRL']]},
+ {id:'dm',n:'Diabetes',g:'ces pn pielo',sug:p=>/\bDMG?\d?\b|DIABET/.test(U(p.comorb))?'comorbidade':/^O24/.test(U(p.ind))?'indicação da cesárea':'',it:[
+  ['R','pc_hgt','HGT 6/6h','GLICEMIA CAPILAR 6/6H'],['R','pc_dietd','Dieta para diabetes','DIETA PARA DIABETES'],['C','pc_totg','TOTG no puerpério','ORIENTO TOTG 75G 6 A 12 SEMANAS APOS O PARTO','ces pn']]},
+ {id:'atbp',n:'Antibiótico da pielonefrite',g:'pielo',fixo:1,it:[
+  ['pc_ceft2','Ceftriaxona','CEFTRIAXONA 2G',SF1,'EV 24/24H',''],['pc_cefzp','Cefazolina','CEFAZOLINA 1G',SF1,'EV 8/8H',''],
+  ['pc_cefvo','Passar para VO: cefalexina','CEFALEXINA 500MG','','VO 6/6H','7'],['pc_nitvo','Passar para VO: nitrofurantoína','NITROFURANTOINA 100MG','','VO 6/6H','7'],
+  ['pc_nitpf','Profilaxia: nitrofurantoína','NITROFURANTOINA 100MG','','VO 1X/DIA ATE 36 SEMANAS',''],['pc_cefpf','Profilaxia: cefalexina','CEFALEXINA 500MG','','VO 1X/DIA ATE O PARTO','']]},
+ {id:'tpp',n:'Contrações / prematuridade',g:'pielo',sug:p=>alt2(p,'contr','du','perdas'),it:[
+  ['pc_beta','Betametasona','BETAMETASONA 12MG','','IM 24/24H, 2 DOSES',''],['C','pc_dinu','Dinâmica uterina','CONTROLE DE DINAMICA UTERINA E BCF'],['C','pc_rupr','Pesquisar bolsa rota','EXAME ESPECULAR PARA PESQUISA DE PERDA DE LIQUIDO']]},
+ {id:'med',n:'Medicações',g:'ces pn cur pielo',fixo:1,out:'oMed2',it:[
+  ['pc_dipi','Dipirona','DIPIRONA 1G (2ML)','18ML AD','EV 6/6H',''],['pc_para','Paracetamol EV','PARACETAMOL 1G','','EV 8/8H',''],['pc_ceto','Cetoprofeno','CETOPROFENO 100MG',SF1,'EV 12/12H','','ces pn cur'],
+  ['pc_tram','Tramadol','TRAMADOL 100MG',SF1,'EV 12/12H',''],['pc_onda','Ondansetrona','ONDANSETRONA 4MG (2ML)',SF1,'EV 8/8H SE NAUSEAS OU VOMITOS',''],['pc_esco','Escopolamina','ESCOPOLAMINA 20MG (1 AMP)',SF1,'EV 8/8H SE COLICA',''],
+  ['pc_ocit','Ocitocina','OCITOCINA 5UI (1 AMP)','SF 0,9% 500ML','EV 12/12H','','ces pn cur'],['pc_sf','Soro','SF 0,9% 500ML','','EV 8/8H','']]},
+ {id:'exa',n:'Exames',g:'ces pn cur pielo',fixo:1,out:'oEx2',it:[
+  ['S','pc_hmg','Hemograma','HEMOGRAMA'],['S','pc_pcr','PCR','PCR'],['S','pc_coag','Coagulograma','COAGULOGRAMA'],['S','pc_coom','TS e Coombs indireto','TIPAGEM SANGUINEA E COOMBS INDIRETO'],['S','SOLICITO USTV','USTV','USTV','ces pn cur'],
+  ['S','pc_usab','USG de abdome total','USG DE ABDOME TOTAL'],['S','pc_bhcg','Beta-hCG','BETA-HCG','cur'],
+  ['S','pc_urea','Ureia e creatinina','UREIA E CREATININA','pielo'],['S','pc_easp','EAS e urocultura','URINA TIPO 1 E UROCULTURA COM ANTIBIOGRAMA','pielo'],['S','pc_hemop','Hemocultura','HEMOCULTURA (2 AMOSTRAS)','pielo'],
+  ['S','pc_usrv','USG de rins e vias','USG DE RINS E VIAS URINARIAS','pielo'],['S','pc_usob','USG obstétrica','USG OBSTETRICA','pielo'],['S','pc_uroc','Urocultura de controle','UROCULTURA DE CONTROLE 7 DIAS APOS O TRATAMENTO','pielo']]},
+ {id:'des',n:'Desfecho',g:'ces pn cur pielo',fixo:1,it:[
+  ['C','pc_mant','Manter internada','MANTENHO INTERNACAO'],['C','pc_altx','Alta se exames normais','ALTA CONDICIONADA A EXAMES NORMAIS'],['C','pc_alt4','Alta após 48h afebril','ALTA APOS 48H AFEBRIL, COM ANTIBIOTICO VO','pielo'],['C','pc_reav','Reavaliar','REAVALIACAO MAIS TARDE COM O PRECEPTOR'],['C','pc_cir','Cirurgia geral','SOLICITO AVALIACAO DA CIRURGIA GERAL']]}
+];
+// Aborto retido: as caixinhas de Medicações que já existiam ganham dose padrão. Quem já estava marcada antes continua com o texto antigo.
+const PC_AB=[['PRESCREVO OCITOCINA','Ocitocina','OCITOCINA 5UI (1 AMP)','SF 0,9% 500ML','EV 12/12H',''],['PRESCREVO METILERGOMETRINA','Metilergometrina','METILERGOMETRINA 0,2MG (1 AMP)','','IM, DOSE UNICA',''],['PRESCREVO ESCOPOLAMINA','Escopolamina','ESCOPOLAMINA 20MG (1 AMP)',SF1,'EV 8/8H SE COLICA',''],['PRESCREVO ANALGESIA','Analgesia','DIPIRONA 1G (2ML)','18ML AD','EV 6/6H SE DOR',''],['PRESCREVO ONDANSETRONA','Ondansetrona','ONDANSETRONA 8MG (4ML)',SF1,'EV 8/8H SE NAUSEAS',''],['PRESCREVO ANTIBIOTICOTERAPIA','Antibiótico','CEFAZOLINA 2G',SF1,'EV NA INDUCAO ANESTESICA DA CURETAGEM',''],['PRESCREVO IMUNOGLOBULINA ANTI-D 300MCG IM','Anti-D','IMUNOGLOBULINA ANTI-D 300MCG','','IM, DOSE UNICA, ATE 72H APOS O ESVAZIAMENTO',''],['PRESCREVO SULFATO FERROSO','Sulfato ferroso','SULFATO FERROSO 1 CP','','VO 30 MINUTOS ANTES DO ALMOCO','90'],['PRESCREVO NORIPURUM EV','Noripurum','NORIPURUM 200MG (2 AMP)','SF 0,9% 250ML','EV EM 30 MINUTOS, A CADA 2 DIAS','']];
+const pcLe=a=>['S','C','R'].includes(a[0])?{k:a[1],r:a[2],tp:a[0],x:a[3],so:a[4]}:{k:a[0],r:a[1],tp:'M',d:{m:a[2],s:a[3],v:a[4],n:a[5]},so:a[6]};
+PC.forEach(g=>{g.it=g.it.map(pcLe)});
+const PCK={};PC.forEach(g=>g.it.forEach(x=>{PCK[x.k]=x}));PC_AB.map(pcLe).forEach(x=>{PCK[x.k]=x});
+const pcGrupos=p=>{const g=TIPOS[p.tipo].g;return PC.filter(x=>inG(x,g)).map(x=>({...x,it:x.it.filter(i=>!i.so||i.so.split(' ').includes(g)),mot:x.sug?x.sug(p):''}))};
+const pcChaves=p=>pcGrupos(p).flatMap(g=>g.it.map(i=>i.k));
+// p.cdT[chave] = {m,s,v,n}: texto da medicação, copiado do padrão ao marcar e editável na tela da passagem.
+const MISO='MANTENHO MISOPROSTOL',pcEdita=t=>t==MISO||(PCK[t]||{}).tp=='M';
+const pcPad=(p,t)=>t==MISO?{m:'MISOPROSTOL 800MCG (4 CP DE 200MCG)',s:'',v:'VV '+misoI(p)+'/'+misoI(p)+'H',n:''}:PCK[t].d;
+const pcCampos=(p,t)=>(p.cdT&&p.cdT[t])||(t==MISO||t.startsWith('pc_')?pcPad(p,t):{m:t.replace(/^PRESCREVO /,''),s:'',v:'',n:''});
+const pcDose=c=>{const m=U(c.m),s=U(c.s).replace(/^\+\s*/,''),v=U(c.v),n=U(c.n).replace(/^POR\s+/,'').replace(/\s*DIAS?$/,'');return[m,s?'+ '+s:'',v,n?'POR '+n+(n=='1'?' DIA':' DIAS'):''].filter(Boolean).join(' ')};
+function cdMarca(p,t,on){const std=cdStd(p).includes(t);p.cd=p.cd||{};if(on==std)delete p.cd[t];else p.cd[t]=on;
+ if(pcEdita(t)){p.cdT=p.cdT||{};if(on&&t!=MISO)p.cdT[t]={...PCK[t].d};else if(!on)delete p.cdT[t]}delete p.ex}
+// Aviso de alergia ou contraindicação, lido do texto já editado.
+function pcAviso(p,txt){const al=semAc(p.alerg).toUpperCase(),t=semAc(txt).toUpperCase(),W=[];
+ const hip=!!paMax(p)||/PRE.?ECL|\bHAS\b|HIPERTENS|DHEG|HELLP|ECLAMPSIA/.test(semAc(p.comorb).toUpperCase());
+ const peni=/PENICIL|BENZATINA|BENZETACIL|AMOXI|AMPICIL|OXACIL/,cef=/CEF(AL|AZ|TR|UR|EP|TA|OX)|KEFLEX|ROCEFIN/;
+ if(/DIPIRONA|BUSCOPAN COMPOSTO/.test(t)&&(p.aDip||/DIPIRONA|NOVALGINA/.test(al)))W.push('alérgica a dipirona');
+ if(peni.test(t)&&(p.aAmox||peni.test(al)))W.push('alérgica a penicilina/amoxicilina');
+ if(cef.test(t)){if(p.aCef||cef.test(al)||/CEFALOSPOR/.test(al))W.push('alérgica a cefalosporina');else if(p.aAmox||peni.test(al))W.push('alérgica a penicilina: risco de reação cruzada')}
+ if(/CETOPROFENO|DICLOFENACO|IBUPROFENO|NIMESULIDA|TENOXICAM|CETOROLACO/.test(t)&&/\bAINES?\b|ANTI.?INFLAM|CETOPROF|DICLOF|IBUPROF|NIMESUL/.test(al))W.push('alérgica a anti-inflamatório');
+ al.split(/[^A-Z]+/).filter(x=>x.length>5&&!/^(NEGA|ALERGIA|ALERGICA|MEDICAMENTOS?|DIPIRONA)$/.test(x)).forEach(x=>{if(t.includes(x)&&!W.length)W.push('alérgica a '+x.toLowerCase())});
+ if(hip&&/METILERGOMETRINA|METHERGIN|ERGOTRATE/.test(t))W.push('contraindicada com PA alta');
+ if(hip&&/CABERGOLINA/.test(t))W.push('cuidado: PA alta');
+ if(TIPOS[p.tipo].g=='pielo'&&/ENALAPRIL|CAPTOPRIL|LOSARTANA/.test(t))W.push('contraindicado na gestação');
+ return W.join(' · ')}
+// Lembretes para a prescrição do dia: tudo que o preceptor mandou prescrever ou pedir.
+function pcRx(p){const L=[];cdItens(p).filter(x=>x.on).forEach(({t})=>{const i=PCK[t],ab=p.tipo=='ab';
+  if(pcEdita(t)){const d=pcDose(pcCampos(p,t));L.push({t:d,n:'Preceptor',w:1,pc:1,med:1,av:pcAviso(p,d)})}
+  else if(i&&i.tp=='R')L.push({t:i.x,n:'Preceptor',w:1,pc:1});
+  else if(i&&i.tp=='S'||ab&&t.startsWith('SOLICITO '))L.push({t:i?'SOLICITAR '+i.x:t.replace(/^SOLICITO/,'SOLICITAR'),n:'Preceptor: pedido de exame',w:1,pc:1})});
+ cdOutLinhas(p).forEach(x=>{const m=x.startsWith('- PRESCREVO'),t=x.replace(/^- (PRESCREVO )?/,'').replace(/^SOLICITO/,'SOLICITAR');L.push({t,n:m?'Preceptor':'Preceptor: pedido de exame',w:1,pc:1,med:m,av:m?pcAviso(p,t):''})});
+ return L.filter((x,i)=>L.findIndex(y=>y.t==x.t)==i)}
+const pcFalta=p=>{const k=p.rx&&p.rx.d==ymd(new Date())?p.rx.k:{};return pcRx(p).filter(x=>!k[x.t]).length};
+// O que o preceptor mudou entra no lugar do item padrão da mesma medicação.
+function rxJunta(p,L){const R=pcRx(p),w=t=>(semAc(t).match(/^[a-z]{5,}/)||[''])[0],meds=new Set(R.filter(x=>x.med).map(x=>w(x.t)).filter(Boolean)),sus=p.tipo=='ab'&&cdItens(p).some(x=>x.on&&x.t=='SUSPENDO MISOPROSTOL');
+ const B=L.filter(x=>!meds.has(w(x.t))&&!(sus&&/^MISOPROSTOL/.test(x.t))&&!R.some(r=>r.t==x.t));
+ return R.map(r=>({...r,n:r.n+(r.med&&p.tipo=='ces1'?' (confira se já está na prescrição pronta)':'')+(r.av?' · ⚠️ '+r.av:'')})).concat(B)}
+// Quadro na tela da passagem. pcAb guarda quais grupos estão abertos (só neste aparelho).
+const pcAb=new Map();
+function pcLinha(p,t){const c=pcCampos(p,t),i=PCK[t],av=pcAviso(p,pcDose(c)),f=(k,l,ph)=>`<label>${l}<input data-pcf="${esc(t)}|${k}" autocapitalize="characters" autocomplete="off" placeholder="${ph}" value="${esc(c[k])}"></label>`;
+ const mud=JSON.stringify([c.m,c.s,c.v,c.n])!=JSON.stringify(['m','s','v','n'].map(k=>pcPad(p,t)[k]));
+ return`<div class="pcl"><div class="pclh"><b>${esc(i?i.r:'Misoprostol')}</b><button class="lk" data-pcpad="${esc(t)}"${mud?'':' hidden'}>Voltar ao padrão</button></div><p class="pcav"${av?'':' hidden'}>⚠️ ${esc(av)}</p><div class="pcg">${f('m','Medicação e dose','').replace('<label','<label class="w2"')}${f('v','Via e intervalo','').replace('<label','<label class="w2"')}${f('s','Diluição / soro','sem diluição')}${f('n','Dias','sem prazo')}</div><p class="pcfr">${esc(pcDose(c))}</p></div>`}
+const pcLinhas=(p,ks)=>{const on=new Set(cdItens(p).filter(x=>x.on).map(x=>x.t));return ks.filter(k=>on.has(k)&&pcEdita(k)).map(k=>pcLinha(p,k)).join('')};
+function cdOutHTML(p,o,at){const d=CD_OUT[o];return{chip:`<label class="chip"><input type="checkbox" data-oon="${o}"${p[o+'On']?' checked':''}>Outro</label>`,campo:p[o+'On']?`<label class="cdout">${d[1]}<textarea data-otx="${o}" rows="2" placeholder="Ex.: ${d[0]=='SOLICITO'?'URINA TIPO 1':'DEXAMETASONA 4MG EV'}">${esc(p[o]||'')}</textarea></label>`:''}}
+function pcHTML(p){const it=new Map(cdItens(p).map(x=>[x.t,x])),G=pcGrupos(p);
+ const ch=x=>{const o=it.get(x.k)||{t:x.k,on:false},av=x.tp=='M'&&!o.on?pcAviso(p,pcDose(x.d)):'';return`<label class="chip${av?' pcal':''}"><input type="checkbox" data-pcd="${esc(x.k)}"${o.on?' checked':''}>${av?'⚠️ ':''}${esc(x.r)}</label>`};
+ const corpoG=g=>{const o=g.out?cdOutHTML(p,g.out):null;return`<div class="ckg">${g.it.map(ch).join('')}${o?o.chip:''}</div>${pcLinhas(p,g.it.map(i=>i.k))}${o?o.campo:''}`};
+ const det=g=>{const n=g.it.filter(i=>(it.get(i.k)||{}).on).length,ab=pcAb.has(p.id+g.id)?pcAb.get(p.id+g.id):!!(g.mot||n);return`<details class="pcd${g.mot?' sugd':''}" data-pcgr="${g.id}"${ab?' open':''}><summary>${esc(g.n)}${n?` <span class="tag">${n}</span>`:''}${g.mot?`<small>Sugerido: ${esc(g.mot)}</small>`:''}</summary>${corpoG(g)}</details>`};
+ const sg=G.filter(g=>g.mot),fx=G.filter(g=>g.fixo),es=G.filter(g=>!g.mot&&!g.fixo),T=x=>`<p class="cdgt">${x}</p>`;
+ const base=p.tipo=='ab'?cdHTML(p,'data-pcd'):`<div class="cdg">${T('Padrão do dia')}<div class="ckg">${cdItens(p).filter(x=>cdStd(p).includes(x.t)).map(x=>cdChip(p,x,'data-pcd')).join('')}</div></div>`;
+ const r=pcFalta(p);
+ return(sg.length?T('Sugeridas para esta paciente')+sg.map(det).join(''):'')+base+fx.map(g=>`<div class="cdg">${T(g.n)}${corpoG(g)}</div>`).join('')+(es.length?T('Situações especiais (toque para abrir)')+es.map(det).join(''):'')+`<p class="pclem" id="pclem"${r?'':' hidden'}>${pcLemTxt(r)}</p>`}
+const pcLemTxt=r=>'📝 '+r+(r>1?' itens':' item')+' para colocar na prescrição. A lista com as caixinhas fica no leito, em "Prescrição do dia".';
 // Caixinhas de conduta: padrão do tipo (vêm marcadas) + opcionais (vêm desmarcadas). p.cd guarda só o que foi trocado.
 const CD_STD={ces1:COND.ces1.split('\n'),pn0:COND.pn0.split('\n'),ces2:COND.ces2.split('\n').map(l=>l.replace(/^- /,'')),cur1:COND.cur1.split('\n').map(l=>l.replace(/^- /,'')),ab:['VIGILANCIA CLINICA, HEMODINAMICA E INFECCIOSA','VIDE PRESCRICAO'],pielo:['MONITORAMENTO DE SINAIS VITAIS','MANTENHO SINTOMATICOS']};CD_STD.pn1=CD_STD.ces2;
 // Para acrescentar uma caixinha opcional, coloque o texto nesta lista.
@@ -417,20 +553,23 @@ const CD_AB=[['Esvaziamento',[['Manter miso','MANTENHO MISOPROSTOL'],['Suspender
  ['Medicações',[['Ocitocina','PRESCREVO OCITOCINA'],['Metilergometrina','PRESCREVO METILERGOMETRINA'],['Escopolamina','PRESCREVO ESCOPOLAMINA'],['Analgesia','PRESCREVO ANALGESIA'],['Ondansetrona','PRESCREVO ONDANSETRONA'],['Antibiótico','PRESCREVO ANTIBIOTICOTERAPIA'],['Anti-D','PRESCREVO IMUNOGLOBULINA ANTI-D 300MCG IM'],['Sulfato ferroso','PRESCREVO SULFATO FERROSO'],['Noripurum','PRESCREVO NORIPURUM EV']]],
  ['Desfecho',[['Manter internada','MANTENHO INTERNACAO'],['Alta','ALTA HOSPITALAR'],['Alta após esvaziamento','ALTA APOS ESVAZIAMENTO UTERINO COMPLETO'],['Reavaliar','REAVALIACAO APOS ESVAZIAMENTO']]]];
 const CD_ABT=CD_AB.flatMap(g=>g[1].map(x=>x[1])),cdRot=t=>{for(const g of CD_AB)for(const x of g[1])if(x[1]==t)return x[0];return t};
-const cdOpc=p=>p.tipo=='ab'?CD_ABT:CD_OPC;
-// "Outro" em Exames e Medicações: caixinha abre um campo de texto (um por linha). p.oEx/p.oMed = texto, p.oExOn/p.oMedOn = aberto.
-const CD_OUT={Exames:['oEx','SOLICITO','Outros exames (um por linha)'],'Medicações':['oMed','PRESCREVO','Outras medicações (uma por linha)']};
-const cdOutLinhas=p=>p.tipo!='ab'?[]:Object.values(CD_OUT).flatMap(([f,v])=>p[f+'On']?String(p[f]||'').split('\n').map(x=>U(x).replace(/^-\s*/,'')).filter(Boolean).map(x=>'- '+(x.startsWith(v)?x:v+' '+x)):[]);
+const cdOpc=p=>(p.tipo=='ab'?CD_ABT:CD_OPC).concat(pcChaves(p).filter(k=>k!='SOLICITO USTV'));
+// "Outro" em Exames e Medicações: caixinha abre um campo de texto (um por linha). p[campo] = texto, p[campo+'On'] = aberto. oEx/oMed = aborto retido; oEx2/oMed2 = demais.
+const CD_OUT={oEx:['SOLICITO','Outros exames (um por linha)'],oMed:['PRESCREVO','Outras medicações (uma por linha, com dose, soro e dias)']};CD_OUT.oEx2=CD_OUT.oEx;CD_OUT.oMed2=CD_OUT.oMed;
+const CD_ABO={Exames:'oEx','Medicações':'oMed'};
+const cdOutLinhas=p=>(p.tipo=='ab'?['oEx','oMed']:['oEx2','oMed2']).flatMap(f=>{const v=CD_OUT[f][0];return p[f+'On']?String(p[f]||'').split('\n').map(x=>U(x).replace(/^-\s*/,'')).filter(Boolean).map(x=>'- '+(x.startsWith(v)?x:v+' '+x)):[]});
 const cdStd=p=>(TIPOS[p.tipo].alta&&p.semAlta?['VIDE PRESCRICAO']:CD_STD[p.tipo]).concat(antiDSim(p)?[CD_ANTID]:[]);
 const cdItens=p=>{const c=p.cd||{};return cdStd(p).map(t=>({t,on:c[t]!==false})).concat(cdOpc(p).filter(t=>!cdStd(p).includes(t)).map(t=>({t,on:c[t]===true})))};
-// "Manter miso" guarda a chave fixa e escreve a dose com o intervalo escolhido na ficha (4/4h ou 6/6h).
-const cdTxt=(p,t)=>p.tipo=='ab'&&t=='MANTENHO MISOPROSTOL'?'MANTENHO '+misoBase(p):t;
+// Texto que entra na conduta: medicação sai com a dose, o soro e os dias que estiverem no quadro do preceptor.
+const cdTxt=(p,t)=>{if(t==MISO)return'MANTENHO '+pcDose(pcCampos(p,t));if(pcEdita(t))return'PRESCREVO '+pcDose(pcCampos(p,t));const i=PCK[t];return!i?t:i.tp=='S'?'SOLICITO '+i.x:i.x};
 const cdLinhas=p=>cdItens(p).filter(x=>x.on).map(x=>((p.tipo=='ces1'||p.tipo=='pn0')&&CD_STD[p.tipo].includes(x.t)?'':'- ')+cdTxt(p,x.t)).concat(cdOutLinhas(p));
-const cdChip=(p,x,at)=>`<label class="chip"><input type="checkbox" ${at}="${esc(x.t)}"${x.on?' checked':''}>${esc(p.tipo=='ab'?cdRot(x.t):x.t)}</label>`;
+const cdChip=(p,x,at)=>`<label class="chip"><input type="checkbox" ${at}="${esc(x.t)}"${x.on?' checked':''}>${esc((PCK[x.t]||{}).r||(p.tipo=='ab'?cdRot(x.t):x.t))}</label>`;
 // Aborto retido: caixinhas em grupos (padrão do tipo primeiro). at = atributo do clique (data-cd no leito, data-pcd na passagem).
-function cdHTML(p,at){const it=cdItens(p);if(p.tipo!='ab')return it.map(x=>cdChip(p,x,at)).join('');
- const std=it.filter(x=>!CD_ABT.includes(x.t));
- return`<div class="cdg"><p class="cdgt">Sempre</p><div class="ckg">${std.map(x=>cdChip(p,x,at)).join('')}</div></div>`+CD_AB.map(([n,l])=>{const o=CD_OUT[n];return`<div class="cdg"><p class="cdgt">${n}</p><div class="ckg">${l.map(([r,t])=>cdChip(p,it.find(x=>x.t==t),at)).join('')}${o?`<label class="chip"><input type="checkbox" data-oon="${o[0]}"${p[o[0]+'On']?' checked':''}>Outro</label>`:''}</div>${o&&p[o[0]+'On']?`<label class="cdout">${o[2]}<textarea data-otx="${o[0]}" rows="2" placeholder="Ex.: ${o[0]=='oEx'?'URINA TIPO 1':'DEXAMETASONA 4MG EV'}">${esc(p[o[0]]||'')}</textarea></label>`:''}</div>`}).join('')}
+// No leito só aparecem as condutas do preceptor já marcadas; a lista completa fica na tela da passagem.
+function cdHTML(p,at){const ab=p.tipo=='ab',pc=new Set(pcChaves(p)),it=cdItens(p),bed=at=='data-cd',mk=it.filter(x=>pc.has(x.t)&&x.on&&!CD_OPC.includes(x.t));
+ if(!ab)return it.filter(x=>!pc.has(x.t)||CD_OPC.includes(x.t)||x.on).map(x=>cdChip(p,x,at)).join('');
+ const std=it.filter(x=>!CD_ABT.includes(x.t)&&!pc.has(x.t));
+ return`<div class="cdg"><p class="cdgt">Sempre</p><div class="ckg">${std.map(x=>cdChip(p,x,at)).join('')}</div></div>`+CD_AB.map(([n,l])=>{const o=CD_ABO[n]?cdOutHTML(p,CD_ABO[n]):null;return`<div class="cdg"><p class="cdgt">${n}</p><div class="ckg">${l.map(([r,t])=>cdChip(p,it.find(x=>x.t==t),at)).join('')}${o?o.chip:''}</div>${bed?'':pcLinhas(p,l.map(x=>x[1]))}${o?o.campo:''}</div>`}).join('')+(bed&&mk.length?`<div class="cdg"><p class="cdgt">Situações especiais</p><div class="ckg">${mk.map(x=>cdChip(p,x,at)).join('')}</div></div>`:'')}
 function cdView(p){const el=$('#cdv');if(!el)return;el.className=p.tipo=='ab'?'cdab':'ckg';el.innerHTML=cdHTML(p,'data-cd')}
 function conduta(p){return cdLinhas(p).concat(condX(p)||[]).join('\n')}
 // USTV nos exames complementares: p.us={on,dt,laudo:1|2,m}
@@ -698,18 +837,25 @@ function passagemAuto(p){
 const PS_NOME='Passagem para o preceptor';
 const passagem=p=>(p.ed&&p.ed[PS_NOME])||passagemAuto(p);
 const passTodos=()=>ordenados().map(passagem).join('\n\n');
-// Plano do preceptor na tela da passagem (aborto retido): as mesmas caixinhas da conduta, para marcar enquanto ele fala.
-function psPlanoHTML(p){return`<div class="psplano"><h4>Plano do preceptor</h4><p class="note" style="margin:0 0 6px">Marque o que ele decidir. Entra na conduta da evolução e nesta passagem.${p.ed&&p.ed[PS_NOME]?' <b>Esta passagem foi editada à mão na prévia: o texto acima não muda.</b>':''}</p><div id="pscd">${cdHTML(p,'data-pcd')}</div><label>Outra conduta (uma por linha)<textarea data-pcx="1" id="pscx" rows="2">${esc(p.conduta)}</textarea></label></div>`}
+// Conduta do preceptor na tela da passagem: marcar enquanto ele fala e ajustar dose, soro e dias.
+function psPlanoHTML(p){return`<div class="psplano"><h4>Conduta do preceptor</h4><p class="note" style="margin:0 0 6px">Marque o que ele decidir e ajuste dose, soro e dias. Entra na conduta da evolução e no lembrete da prescrição. Fica marcado até você desmarcar.${p.ed&&p.ed[PS_NOME]?' <b>Esta passagem foi editada à mão na prévia: o texto acima não muda.</b>':''}</p><div id="pscd">${pcHTML(p)}</div><label>Outra conduta (uma por linha)<textarea data-pcx="1" id="pscx" rows="2">${esc(p.conduta)}</textarea></label><p class="note" style="margin:6px 0 0">Doses de referência para editar: confirme sempre com o preceptor.</p></div>`}
 function psPlanoMudou(p){save();const t=$('#psta');if(t)t.value=passagem(p);if(cur()===p){cdView(p);const c=$('#f_conduta');if(c&&c!==document.activeElement)c.value=p.conduta||'';out(p)}}
-document.addEventListener('change',e=>{const el=e.target;if(el.dataset.pcd==null)return;const p=S.pts.find(x=>x.id==$('#egm').dataset.pid);if(!p)return;const t=el.dataset.pcd,std=cdStd(p).includes(t);p.cd=p.cd||{};if(el.checked==std)delete p.cd[t];else p.cd[t]=el.checked;delete p.ex;psPlanoMudou(p)});
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset.pcd==null)return;const p=S.pts.find(x=>x.id==$('#egm').dataset.pid);if(!p)return;cdMarca(p,el.dataset.pcd,el.checked);const k=el.dataset.pcd;psPlanoMudou(p);pcPinta(p);const n=[...document.querySelectorAll('#pscd [data-pcd]')].find(x=>x.dataset.pcd==k);if(n)n.focus({preventScroll:true})});
+function pcPinta(p){const d=$('#pscd');if(d)d.innerHTML=pcHTML(p)}
+const pcPac=()=>S.pts.find(x=>x.id==$('#egm').dataset.pid);
+function pcLembra(p){const l=$('#pclem');if(!l)return;const r=pcFalta(p);l.hidden=!r;l.textContent=pcLemTxt(r)}
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset.pcf==null)return;const p=pcPac();if(!p)return;const[t,k]=el.dataset.pcf.split('|');p.cdT=p.cdT||{};p.cdT[t]={...pcCampos(p,t),[k]:el.value};delete p.ex;psPlanoMudou(p);pcLembra(p);
+ const box=el.closest('.pcl'),av=pcAviso(p,pcDose(p.cdT[t])),a=box.querySelector('.pcav');a.hidden=!av;a.textContent='⚠️ '+av;box.querySelector('.pcfr').textContent=pcDose(p.cdT[t]);box.querySelector('[data-pcpad]').hidden=false});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pcpad]');if(!b)return;const p=pcPac(),t=b.dataset.pcpad;if(!p)return;if(t==MISO){if(p.cdT)delete p.cdT[t]}else(p.cdT=p.cdT||{})[t]={...PCK[t].d};psPlanoMudou(p);pcPinta(p)});
+document.addEventListener('click',e=>{const s=e.target.closest('.pcd summary');if(!s)return;const d=s.parentNode;pcAb.set($('#egm').dataset.pid+d.dataset.pcgr,!d.open)});
 document.addEventListener('input',e=>{const el=e.target;if(el.dataset.pcx==null)return;const p=S.pts.find(x=>x.id==$('#egm').dataset.pid);if(!p)return;p.conduta=el.value;delete p.ex;psPlanoMudou(p)});
 // Caixinha "Outro" e seu texto: funciona no leito aberto e na tela da passagem.
 const cdPac=el=>el.closest('#egm')?S.pts.find(x=>x.id==$('#egm').dataset.pid):cur();
-function cdAtualiza(p,chips){save();const t=$('#psta');if(t&&$('#egm').dataset.pid==p.id)t.value=passagem(p);if(chips){const d=$('#pscd');if(d&&$('#egm').dataset.pid==p.id)d.innerHTML=cdHTML(p,'data-pcd')}if(cur()===p){if(chips)cdView(p);out(p)}}
+function cdAtualiza(p,chips){save();const t=$('#psta');if(t&&$('#egm').dataset.pid==p.id)t.value=passagem(p);if(chips){const d=$('#pscd');if(d&&$('#egm').dataset.pid==p.id)d.innerHTML=pcHTML(p)}else pcLembra(p);if(cur()===p){if(chips)cdView(p);out(p)}}
 document.addEventListener('change',e=>{const el=e.target;if(el.dataset.oon==null)return;const p=cdPac(el);if(!p)return;p[el.dataset.oon+'On']=el.checked;delete p.ex;cdAtualiza(p,true);if(el.checked){const f=el.closest('.cdg');const ta=f&&f.querySelector('textarea[data-otx]');if(ta)ta.focus()}});
 document.addEventListener('input',e=>{const el=e.target;if(el.dataset.otx==null)return;const p=cdPac(el);if(!p)return;p[el.dataset.otx]=el.value;delete p.ex;cdAtualiza(p,false)});
 function passAbrir(id){const m=sheet(),n=S.pts.length,p=id&&S.pts.find(x=>x.id==id);m.dataset.pid=p?p.id:'';
- m.innerHTML=`<div class="egbox" role="dialog" aria-modal="true" aria-labelledby="psh"><h3 id="psh">Passagem para o preceptor</h3><p class="note" style="margin:0 0 8px">${p?esc(rotulo(p)):n+' paciente'+(n>1?'s':'')+', na ordem da tela de leitos.'}</p>${p?obsBox(obsTxt(p)):S.pts.map(x=>obsBox(obsTxt(x),rotulo(x))).join('')}<textarea id="psta" readonly rows="14" style="text-transform:none;font:13.5px/1.45 ui-monospace,Menlo,monospace">${esc(p?passagem(p):passTodos())}</textarea>${p&&p.tipo=='ab'?psPlanoHTML(p):''}<div class="egbtns"><button class="cp" data-pscp="${p?esc(p.id):'1'}">Copiar${p?'':' tudo'}</button><button data-egx="1">Fechar</button></div></div>`;
+ m.innerHTML=`<div class="egbox" role="dialog" aria-modal="true" aria-labelledby="psh"><h3 id="psh">Passagem para o preceptor</h3><p class="note" style="margin:0 0 8px">${p?esc(rotulo(p)):n+' paciente'+(n>1?'s':'')+', na ordem da tela de leitos.'}</p>${p?obsBox(obsTxt(p)):S.pts.map(x=>obsBox(obsTxt(x),rotulo(x))).join('')}<textarea id="psta" readonly rows="14" style="text-transform:none;font:13.5px/1.45 ui-monospace,Menlo,monospace">${esc(p?passagem(p):passTodos())}</textarea>${p?psPlanoHTML(p):`<div class="psplano"><h4>Conduta do preceptor</h4><p class="note" style="margin:0 0 6px">Toque na paciente para marcar a conduta dela.</p><div class="ckg">${S.pts.map(x=>`<button data-psone="${esc(x.id)}">${esc(rotulo(x))}</button>`).join('')}</div></div>`}<div class="egbtns"><button class="cp" data-pscp="${p?esc(p.id):'1'}">Copiar${p?'':' tudo'}</button><button data-egx="1">Fechar</button></div></div>`;
  m.hidden=false}
 
 const P=[
@@ -884,7 +1030,7 @@ function lista(){
  padView();const cfs=new Set(syEstado().conf.map(c=>c.id));
  $('#cards').innerHTML=pts.map(p=>{
   const it=itens(p),ok=it.filter(x=>cst(p,x.k)).length,alt=it.filter(x=>cst(p,x.k)==2).length,bad=alertas(p).filter(a=>a[0]=='bad').length;
-  const tags=[p.ex?'<span class="tag">exemplo</span>':'',cfs.has(p.id)?'<span class="tag warn">conflito</span>':'',alt?`<span class="tag bad">${alt} alterado${alt>1?'s':''}</span>`:'',bad?`<span class="tag warn">${bad} alerta${bad>1?'s':''}</span>`:'',(()=>{const n=faltando(p).length;return n?`<span class="tag warn">${n} faltando</span>`:''})(),altaHoje(p)?'<span class="tag">alta</span>':''].join('');
+  const tags=[p.ex?'<span class="tag">exemplo</span>':'',cfs.has(p.id)?'<span class="tag warn">conflito</span>':'',alt?`<span class="tag bad">${alt} alterado${alt>1?'s':''}</span>`:'',bad?`<span class="tag warn">${bad} alerta${bad>1?'s':''}</span>`:'',(()=>{const n=faltando(p).length;return n?`<span class="tag warn">${n} faltando</span>`:''})(),(()=>{const n=pcFalta(p);return n?`<span class="tag warn">${n} do preceptor p/ prescrever</span>`:''})(),altaHoje(p)?'<span class="tag">alta</span>':''].join('');
   const fi=finItens(p),fk=finK(p),nf=fi.filter(x=>fk[x[0]]).length;
   return`<div class="cardbox" data-pid="${esc(p.id)}"><button class="pscard" data-psone="${esc(p.id)}">Passagem para o preceptor</button><button class="card" data-open="${esc(p.id)}"><span class="bed">${esc(rotulo(p))}</span><span class="tp">${esc(TIPOS[p.tipo].nome)}</span><span class="meta">${esc(meta(p))} · ${ok}/${it.length} avaliados</span>${obsTxt(p)?`<span class="obsbox">⚠️ ${esc(obsTxt(p))}</span>`:''}<span class="tags">${tags}</span><span class="bar"><i style="width:${ok/it.length*100}%"></i></span></button><div class="fin">${fi.map(x=>`<label class="${fk[x[0]]?'ok':''}"><input type="checkbox" data-fin="${esc(p.id)}:${x[0]}" id="fin_${esc(p.id)}_${x[0]}"${fk[x[0]]?' checked':''}>${x[1]}</label>`).join('')}${nf==fi.length?'<span class="feito">Tudo pronto ✓</span>':''}</div></div>`}).join('')+'<button class="card add" id="add">+ Novo leito</button>';
 }
@@ -916,7 +1062,7 @@ function rxItens(p){
  if(hb<7)L.push({t:'PEDIDO DE TRANSFUSÃO (3 VIAS, FRENTE E VERSO)',n:'Hb < 7',w:1});
  if(m&&(+m[1]>=140||+m[2]>=90))L.push({t:'AVALIAR SULFATAÇÃO / HAS AGUDA COM A OBSTETRA',n:'Modelos na aba Prescrições',w:1});
  {const ad=antiD(p);if(ad&&ad.s===1)L.push({t:ANTID,n:'Mãe Rh negativo ('+ad.por+'): até 72h, se Coombs indireto negativo',w:1})}
- return{L,base};
+ return{L:rxJunta(p,L),base};
 }
 function rxLista(p){const r=rxItens(p),precisa=precisaRx(p);return{L:precisa?r.L:r.L.filter(x=>x.w),base:precisa&&r.base,precisa}}
 function rxHTML(p){
@@ -957,7 +1103,7 @@ function form(p){
  ${g=='pielo'?`<div class="g2">${fld('tax','TAX (ex.: 36,7)',p)}${fld('bcf','BCF (opcional)',p)}</div>`:''}
  ${txa('outros','Outros achados',p)}
  ${g!='pielo'?'<div id="usv"></div>':''}${pu?fld('labs','Exames complementares',p):txa('labs','Exames complementares (um por linha)',p,3)}
- <p class="sub" style="margin:4px 0 6px">Conduta</p><div class="ckg" id="cdv"></div>
+ <p class="sub" style="margin:4px 0 6px">Conduta</p><div class="ckg" id="cdv"></div><button class="cp pcbt" data-psone="${esc(p.id)}">Conduta do preceptor</button>
  ${txa('conduta','Conduta extra (uma por linha)',p)}
  <div class="chips" id="chipsS">${chipsS}</div></div>`;
 }
@@ -1302,13 +1448,14 @@ function onIn(e){
  if(el.dataset.f){const f=el.dataset.f;if(f=='pas'||f=='pad'){el.value=el.value.replace(/\D/g,'').slice(0,3);p[f]=el.value;paSync(p);delete p.ex;if(f=='pas'&&el.value.length==3)$('#f_pad').focus();paExtView(p);save();out(p);return}if((f=='q'||f=='l')&&el.value!==el.value.toUpperCase()){const c=el.selectionStart;el.value=el.value.toUpperCase();try{el.setSelectionRange(c,c)}catch(x){}}p[f]=el.type=='checkbox'?el.checked:el.value;delete p.ex;
   if(f=='tipo'||f=='rafia'){save();form(p);paExtView(p);dpoView(p);gpaView(p);egView(p);cdView(p);usView(p);check(p);out(p);return}
   if(f=='semAlta'){cdView(p);$('#chipsS').innerHTML=chipsHTML(p)}
+  if(f=='misoInt'){if(p.cdT)delete p.cdT[MISO];cdView(p)}
   if(f=='ts'||f=='tsRN'||f=='natimorto')cdView(p);
   if(f=='data'||f=='hora'){const mud=autoTipo(p);if(mud){$('#f_tipo').value=p.tipo;$('#chipsS').innerHTML=chipsHTML(p);cdView(p)}dpoView(p,mud)}
   if(f[0]=='g'&&f.length<=3)gpaView(p);
   if(f=='q'||f=='l')$('#edt').textContent=rotulo(p);}
  else if(el.dataset.pl!=null){const[i,k]=el.dataset.pl.split(':');if(k=='s'||k=='d')el.value=el.value.replace(/\D/g,'').slice(0,3);p.paL[+i][k]=el.value;if(k=='s'&&el.value.length==3){const n=$('#pl'+i+'d');if(n)n.focus()}}
  else if(el.dataset.rx!=null){p.rx.k[el.dataset.rx]=el.checked}
- else if(el.dataset.cd!=null){if(e.type!='change')return;const t=el.dataset.cd,std=cdStd(p).includes(t);p.cd=p.cd||{};if(el.checked==std)delete p.cd[t];else p.cd[t]=el.checked}
+ else if(el.dataset.cd!=null){if(e.type!='change')return;cdMarca(p,el.dataset.cd,el.checked)}
  else if(el.dataset.us){if(e.type!='change')return;p.us=Object.assign(p.us||{},{on:el.checked});save();usView(p);out(p);if(el.checked)usAbrir(p);return}
  else if(el.dataset.ct){const k=el.dataset.ct;p.c[k]=Object.assign(p.c[k]||{s:2},{t:el.value})}
  else return;
