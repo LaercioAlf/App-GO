@@ -215,6 +215,13 @@ label input,label select,label textarea{color:var(--ink)}
 a.cp{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--pri)}
 a.padbtn{background:transparent;color:var(--pri);margin-bottom:16px}
 .pad{margin-top:20px;border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+/* Evoluir: mesmo botão no topo e no fim da lista, os dois abrem as evoluções recebidas. */
+.evo{display:block;width:100%;min-height:64px;padding:10px 16px;margin:0 0 18px;border:0;border-radius:14px;background:var(--ok);color:var(--on);font-size:22px;font-weight:800;line-height:1.2;box-shadow:0 3px 10px rgba(26,107,66,.28)}
+.evo small{display:block;font-size:14px;font-weight:500;margin-top:2px}
+.pad .evo{grid-column:1/-1;margin:0}
+.padenv{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px}
+.padenv button,.padenv .chip{min-height:48px;padding:6px 10px;font-size:15px;line-height:1.2;border-radius:10px;font-weight:600}
+.padenv .chip{justify-content:center}.padenv .chip input{flex:none}
 .pad h3{font-size:19px;grid-column:1/-1}
 .pad code{font:600 17px/1.3 ui-monospace,Menlo,monospace;color:var(--pri);overflow-wrap:anywhere}
 .pad p{grid-column:1/-1;margin:0;color:var(--mut);font-size:14px}
@@ -237,6 +244,7 @@ label>input,label>select,.pabox{width:100%}
 <main class="band">
 <nav class="tabs" id="tabs"><button data-view="leitos">Leitos</button><button data-view="presc">Prescrições</button><button data-view="desc">Descrições</button><button data-view="ped">Lembretes</button></nav>
 <section id="lista">
+<button class="evo" data-evoluir="1">Evoluir<small>Abrir as evoluções no computador</small></button>
 <div class="lhead"><h2>Leitos de hoje</h2><span id="cnt"></span></div><button id="passall" class="cp" style="margin-bottom:12px" hidden>Passagem para o preceptor (todas)</button>
 <div id="cards" class="cards"></div>
 <div class="pad" id="pad"></div>
@@ -1215,10 +1223,10 @@ function copiarTudo(b){
  const alt=()=>{const ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,txt.length);let r=false;try{r=document.execCommand('copy')}catch(e){}ta.remove();if(r)ok();else{b.textContent='Não copiou: use Baixar relatório';setTimeout(()=>b.textContent='Copiar tudo (texto)',2500)}};
  try{navigator.clipboard.writeText(txt).then(ok,alt)}catch(e){alt()}
 }
-function padView(){$('#pad').innerHTML=`<h3>Passar pro computador</h3><div class="chips" style="grid-column:1/-1"><button class="cp" data-padnow="1">Mandar agora</button><label class="chip"><input type="checkbox" id="padauto"${S.padAuto!==false?' checked':''}>Mandar automático</label><button id="pcabrir">Estou no computador: receber</button><button id="relat">Baixar relatório</button><button id="cptudo">Copiar tudo (texto)</button></div><div class="sybox" style="grid-column:1/-1"><label class="chip"><input type="checkbox" id="syauto"${S.sync!==false?' checked':''}>Sincronizar leitos (celular e computador)</label>${S.sync!==false&&!('ontouchstart' in window)?'<button id="sysair">Sair deste computador</button>':''}<p style="margin:6px 0 0"><b class="syst">${esc(S.perfil?(S.sync===false?'Sincronização desligada neste aparelho.':sy.msg):'Escolha seu perfil no topo para sincronizar.')}</b><br>Abra este link no celular e no computador com o mesmo perfil: os leitos aparecem e podem ser editados nos dois, uns segundos depois de cada mudança. "Sair deste computador" apaga os leitos só daqui (no celular continuam).</p></div><p><b class="padst">${esc(padMsg)}</b><br>Com o automático ligado, o celular manda as evoluções sozinho uns segundos depois de cada mudança e ao voltar pra lista. No computador do hospital, abra este mesmo link e toque em "Estou no computador: receber". "Encerrar plantão" limpa o que está lá.</p>`}
+function padView(){$('#pad').innerHTML=`<button class="evo" data-evoluir="1">Evoluir<small>Abrir as evoluções no computador</small></button><h3>Passar pro computador</h3><div class="padenv"><button class="cp" data-padnow="1">Mandar agora</button><label class="chip"><input type="checkbox" id="padauto"${S.padAuto!==false?' checked':''}>Mandar automático</label></div><div class="chips" style="grid-column:1/-1"><button id="relat">Baixar relatório</button><button id="cptudo">Copiar tudo (texto)</button></div><div class="sybox" style="grid-column:1/-1"><label class="chip"><input type="checkbox" id="syauto"${S.sync!==false?' checked':''}>Sincronizar leitos (celular e computador)</label>${S.sync!==false&&!('ontouchstart' in window)?'<button id="sysair">Sair deste computador</button>':''}<p style="margin:6px 0 0"><b class="syst">${esc(S.perfil?(S.sync===false?'Sincronização desligada neste aparelho.':sy.msg):'Escolha seu perfil no topo para sincronizar.')}</b><br>Abra este link no celular e no computador com o mesmo perfil: os leitos aparecem e podem ser editados nos dois, uns segundos depois de cada mudança. "Sair deste computador" apaga os leitos só daqui (no celular continuam).</p></div><p><b class="padst">${esc(padMsg)}</b><br>Com o automático ligado, o celular manda as evoluções sozinho uns segundos depois de cada mudança e ao voltar pra lista. No computador do hospital, abra este mesmo link e toque em "Evoluir". "Encerrar plantão" limpa o que está lá.</p>`}
 let pcUlt=0,pcDados=null,pcTimer=null,pcSel='';
 function pcView(){
- $('#pcv').innerHTML=`<div class="edbar"><button data-view="leitos">← Voltar</button><h2>Receber no computador</h2></div><p class="note" style="margin:-6px 0 12px">Recebendo as pacientes de <b>${esc(S.perfil||'(nenhum perfil escolhido)')}</b>. Pra ver outro, troque o perfil no topo.</p><div class="chips" style="margin-bottom:14px"><button class="cp" id="pcbuscar">Atualizar agora</button><b id="pcst" style="align-self:center"></b></div><div id="pcout"></div>`;
+ $('#pcv').innerHTML=`<div class="edbar"><button data-view="leitos">← Voltar</button><h2>Evoluir</h2></div><p class="note" style="margin:-6px 0 12px">Recebendo as pacientes de <b>${esc(S.perfil||'(nenhum perfil escolhido)')}</b>. Pra ver outro, troque o perfil no topo.</p><div class="chips" style="margin-bottom:14px"><button class="cp" id="pcbuscar">Atualizar agora</button><b id="pcst" style="align-self:center"></b></div><div id="pcout"></div>`;
  if(pcDados)pcRender();pcBuscar();
 }
 async function pcBuscar(silencioso){
@@ -1459,7 +1467,7 @@ document.addEventListener('click',e=>{
  if(t.dataset.pscp){copiar(t,$('#psta').value,$('#psta'));return}
  if(t.dataset.psone){if(arr.moveu)return;passAbrir(t.dataset.psone);{const a=$('#psta');a.style.height='auto';a.style.height=Math.min(a.scrollHeight+4,innerHeight*.6)+'px'}return}
  if(t.dataset.egx){egFechar();return}
- if(t.id=='pcabrir'){S.view='pc';render();return}
+ if(t.dataset.evoluir){S.view='pc';render();scrollTo(0,0);return}
  if(t.id=='pcbuscar'){pcUlt=0;pcBuscar();return}
  if(t.dataset.pcsel!=null){const p=pcDados.pts[+t.dataset.pcsel];pcSel=p.r||'';if(!p.r)pcSel=p.n.replace(/QUARTO /,'Q').split('  ·  ').slice(0,2).join(' · ');pcRender();window.scrollTo(0,0);return}
  if(t.dataset.pcc){const i=t.dataset.pcc;if(i=='all')copiar(t,textoDe(pcDados.pts),$('#pct0-0'));else{const[a,b]=i.split('-');copiar(t,pcDados.pts[a].docs[b][1],$('#pct'+i))}return}
