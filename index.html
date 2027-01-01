@@ -1114,7 +1114,7 @@ function syGuarda(o){try{localStorage.setItem(syKey(o.perfil),JSON.stringify(o))
 const clone=x=>JSON.parse(JSON.stringify(x));
 // Leito vazio (recém-criado) só sincroniza quando tiver algum dado, senão o outro aparelho o apagaria na limpeza.
 const syLocal=()=>clone(S.pts.filter(p=>!p.ex&&!vazioP(p)));
-// Apagar vale para todos os aparelhos (v48): o estado sincronizado leva a lista de leitos apagados (del: id -> hora)
+// Apagar vale para todos os aparelhos (v49): o estado sincronizado leva a lista de leitos apagados (del: id -> hora)
 // e a hora do último "Encerrar plantão" (limpoT). Leito apagado nunca volta, nem se outro computador tiver uma cópia
 // antiga ou editada dele. Depois de limpar, some também todo leito criado antes disso (o id começa com a hora de criação).
 const SY_DEL=30*864e5,SY_FOLGA=10*6e4;
