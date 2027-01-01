@@ -1114,13 +1114,21 @@ function syGuarda(o){try{localStorage.setItem(syKey(o.perfil),JSON.stringify(o))
 const clone=x=>JSON.parse(JSON.stringify(x));
 // Leito vazio (recém-criado) só sincroniza quando tiver algum dado, senão o outro aparelho o apagaria na limpeza.
 const syLocal=()=>clone(S.pts.filter(p=>!p.ex&&!vazioP(p)));
+// Apagar vale para todos os aparelhos (v49): o estado sincronizado leva a lista de leitos apagados (del: id -> hora)
+// e a hora do último "Encerrar plantão" (limpoT). Leito apagado nunca volta, nem se outro computador tiver uma cópia
+// antiga ou editada dele. Depois de limpar, some também todo leito criado antes disso (o id começa com a hora de criação).
+const SY_DEL=30*864e5,SY_FOLGA=10*6e4;
+const idT=id=>{const t=parseInt(String(id).slice(0,8),36);return isFinite(t)?t:0};
+function syMeta(o){o.del=o.del||{};const lim=Date.now()-SY_DEL;for(const k in o.del)if(o.del[k]<lim)delete o.del[k];o.limpoT=o.limpoT||0;return o}
+const syVivo=(o,p)=>!o.del[p.id]&&!(o.limpoT&&idT(p.id)<o.limpoT-SY_FOLGA);
+function syApagar(ids,limpa){const o=syMeta(syEstado()),t=Date.now();ids.forEach(id=>{o.del[id]=t});if(limpa)o.limpoT=t;o.sujo=true;syGuarda(o)}
 function sySt(m){sy.msg=m;document.querySelectorAll('.syst').forEach(e=>e.textContent=m)}
 function syAgendar(ms=1500){if(!syOn())return;clearTimeout(sy.timer);sy.timer=setTimeout(syAgora,ms)}
 const syURL=()=>PUB+padCode()+'/sync',syTopic=()=>padCode()+'/sync';
 // Não mexe na tela enquanto a pessoa digita ou está com um painel aberto naquele leito.
 const syOcupado=()=>{const a=document.activeElement;return!!(a&&a.matches&&a.matches('input:not([type=checkbox]):not([type=radio]),textarea,select'))||!!($('#egm')&&!$('#egm').hidden)||arr.on||!!prevRas};
 function syAplica(pts,conf,o){
- const ant=cur(),antJ=ant&&JSON.stringify(ant),vaz=S.pts.filter(p=>!p.ex&&vazioP(p)&&!pts.find(x=>x.id==p.id));
+ const ant=cur(),antJ=ant&&JSON.stringify(ant),vaz=S.pts.filter(p=>!p.ex&&vazioP(p)&&syVivo(o,p)&&!pts.find(x=>x.id==p.id));
  S.pts=pts.map(normP).concat(vaz);
  if(conf.length){conf.forEach(c=>{c.t=Date.now();c.id=c.k[0];c.k=c.k.slice(1)});o.conf=o.conf.concat(conf).slice(-30)}
  syGuarda(o);if(S.cur&&!cur())S.cur=null;
@@ -1135,13 +1143,13 @@ async function syAgora(){
  sy.busy=true;clearTimeout(sy.timer);const perf=S.perfil;
  try{
   for(let i=0;i<5;i++){
-   const o=syEstado(),mine=syLocal();let rem;
-   if(!deq(mine,o.base)){
-    const txt=await cifrar({t:Date.now(),pts:mine},CHAVE,syTopic());
+   const o=syMeta(syEstado()),mine=syLocal().filter(p=>syVivo(o,p));let rem;
+   if(o.sujo||!deq(mine,o.base)){
+    const txt=await cifrar({t:Date.now(),pts:mine,del:o.del,limpoT:o.limpoT},CHAVE,syTopic());
     if(S.perfil!=perf)return;
     const r=await fetch(syURL(),{method:'PUT',body:JSON.stringify({base:o.v,txt})});
     if(S.perfil!=perf)return;
-    if(r.ok){o.v=(await r.json()).v;o.base=mine;syGuarda(o);sy.pend=false;sySt('Sincronizado às '+hhmm()+' ✓');if(deq(syLocal(),mine))break;continue}
+    if(r.ok){const v=(await r.json()).v,o2=syMeta(syEstado());o2.v=v;o2.base=mine;o2.sujo=Object.keys(o2.del).some(k=>!(k in o.del))||o2.limpoT>o.limpoT;syGuarda(o2);sy.pend=false;sySt('Sincronizado às '+hhmm()+' ✓');if(!o2.sujo&&deq(syLocal().filter(p=>syVivo(o2,p)),mine))break;continue}
     if(r.status!=409)throw new Error('erro '+r.status);
     rem=await r.json();
    }else{
@@ -1151,14 +1159,16 @@ async function syAgora(){
     if(!r.ok)throw new Error('erro '+r.status);
     rem=await r.json();
    }
-   let rp=[];if(rem.txt){try{rp=(await decifrar(rem.txt,CHAVE,syTopic())).pts.map(normP).map(clone)}catch(e){throw new Error('não consegui abrir os dados do outro aparelho')}}
+   let rp=[],rd={};if(rem.txt){try{rd=await decifrar(rem.txt,CHAVE,syTopic());rp=rd.pts.map(normP).map(clone)}catch(e){throw new Error('não consegui abrir os dados do outro aparelho')}}
    if(S.perfil!=perf)return;
+   // Junta as listas de apagados dos dois lados; se aqui havia algo que lá não tem, precisa mandar de volta.
+   {const od=syMeta(syEstado()),rdel=rd.del||{},rl=rd.limpoT||0;o.del=Object.assign({},rdel,od.del);o.limpoT=Math.max(od.limpoT,rl);o.sujo=Object.keys(od.del).some(k=>!(k in rdel))||od.limpoT>rl;syMeta(o)}
    // Sem nada no servidor (primeira vez ou apagado após 30 dias sem uso): o que está aqui é tudo novo, nada é apagado.
-   const base=rem.txt?o.base:[],{pts,conf}=mergePts(base,syLocal(),rp);
+   const vivo=p=>syVivo(o,p),base=rem.txt?o.base:[],m=mergePts(base,syLocal(),rp),pts=m.pts.filter(vivo),conf=m.conf.filter(c=>pts.some(p=>p.id==c.k[0]));
    const c=cur(),mc=c&&pts.find(x=>x.id==c.id);
    if(syOcupado()&&(arr.on||c&&!deq(mc,clone(c)))){sy.pend=true;sySt('Tem mudança do outro aparelho: entra quando você sair do campo.');break}
    o.v=rem.v;o.base=rp;syAplica(pts,conf,o);
-   if(deq(syLocal(),rp)){sySt('Sincronizado às '+hhmm()+' ✓');break}
+   if(!o.sujo&&deq(syLocal().filter(vivo),rp)){sySt('Sincronizado às '+hhmm()+' ✓');break}
   }
  }catch(e){sySt(navigator.onLine===false?'Sem internet: sincroniza quando a conexão voltar.':'Não sincronizou ('+(e.message||e)+'). Tento de novo sozinho.')}
  finally{sy.busy=false;if(sy.again){sy.again=false;syAgendar(300)}}
@@ -1286,11 +1296,11 @@ document.addEventListener('click',e=>{
  else if(t.dataset.open){S.cur=t.dataset.open;save();render()}
  else if(t.id=='add'){const n=novo();S.pts.push(n);S.cur=n.id;save();render()}
  else if(t.id=='back'){S.cur=null;colaMsg=null;limpar();save();render();if(S.padAuto!==false){clearTimeout(padTimer);padEnviar()}}
- else if(t.id=='del')arm(t,'Toque de novo',()=>{S.pts=S.pts.filter(x=>x.id!=S.cur);S.cur=null;save();render()});
+ else if(t.id=='del')arm(t,'Toque de novo',()=>{syApagar([S.cur]);S.pts=S.pts.filter(x=>x.id!=S.cur);S.cur=null;save();render()});
  else if(t.dataset.sycf!=null&&p)syConfAcao(p,+t.dataset.sycf);
  else if(t.dataset.sycfok&&p)syConfAcao(p,null);
  else if(t.id=='sysair')arm(t,'Toque de novo: apaga os leitos só deste aparelho',sySair);
- else if(t.id=='wipe')arm(t,S.pts.length&&!(S.relat>Date.now()-36e5)?'Sem relatório baixado. Toque de novo para apagar':'Toque de novo para apagar tudo',()=>{S={pts:[],cur:null,view:'leitos',sel:S.sel,pad:S.pad,padAuto:S.padAuto,perfis:S.perfis,perfil:S.perfil,sync:S.sync};clearTimeout(padTimer);save();render();padEnviar(true)});
+ else if(t.id=='wipe')arm(t,S.pts.length&&!(S.relat>Date.now()-36e5)?'Sem relatório baixado. Toque de novo para apagar':'Toque de novo para apagar tudo',()=>{syApagar(S.pts.map(x=>x.id),true);S={pts:[],cur:null,view:'leitos',sel:S.sel,pad:S.pad,padAuto:S.padAuto,perfis:S.perfis,perfil:S.perfil,sync:S.sync};clearTimeout(padTimer);save();render();padEnviar(true)});
  else if(t.dataset.ck&&p){const k=t.dataset.ck,v=+t.dataset.v,o=p.c[k]||{};p.c[k]=o.s==v?{}:{s:v,t:o.t};save();check(p);out(p);if(v==2&&p.c[k].s==2){const i=$('#ct_'+k);if(i)i.focus()}}
  else if(t.closest('#cktog')&&p){ckAberto.has(p.id)?ckAberto.delete(p.id):ckAberto.add(p.id);check(p)}
  else if(t.id=='allok'&&p){itens(p).forEach(x=>{if(!cst(p,x.k))p.c[x.k]={s:1}});save();check(p);out(p)}
