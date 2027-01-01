@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Prescrição GO</title>
+<meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#8a1846">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -17,12 +18,11 @@
 /* VOICE work tool, used on a phone during ward rounds
    IDEA the ward bed board: one card per leito, opened into a bedside sheet; a shelf of ready prescriptions beside it
    PICTURE the live bed grid; inside, checklist beside the generated texts
-   COLOUR white ground, near-black ink, berry header strip, green normal, rust altered
+   COLOUR soft white ground, always light, near-black ink, berry header strip, green normal, rust altered
    TYPE Archivo 800 + Inter
    LAYOUT laptop: checklist left, texts sticky right; phone: one column, texts last */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141017);--ink:light-dark(#1b1420,#f3ecf1);--mut:light-dark(#6b5f68,#ab9fa8);--line:light-dark(#e7dce2,#352b3a);--pri:light-dark(#8a1846,#e2709f);--on:light-dark(#ffffff,#1b0d14);--soft:light-dark(#fbeff4,#211821);--card:light-dark(#ffffff,#1b151e);--ok:light-dark(#1d7448,#62d39b);--okbg:light-dark(#e7f4ec,#15271d);--bad:light-dark(#a8370c,#ff9c70);--badbg:light-dark(#fdeee6,#2e1b13);--warn:light-dark(#8a5a00,#f2c062);--warnbg:light-dark(#fdf5e2,#2a2312)}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
+/* Sempre claro, mesmo com o aparelho no modo escuro: fundo branco suave, quadros um pouco mais claros. */
+:root{color-scheme:only light;--bg:#f6f3f1;--ink:#1f1822;--mut:#655963;--line:#e0d6da;--pri:#8a1846;--on:#fdfbf9;--soft:#f9e8ef;--card:#fdfcfa;--ok:#1a6b42;--okbg:#dff1e6;--bad:#a03309;--badbg:#fce6db;--warn:#7d5100;--warnbg:#fbf0d3}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:-apple-system,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
